@@ -3,6 +3,117 @@
 *From 3.0.1 on this file is in English throughout – the older entries have
 been translated as well.*
 
+## 1.1.0 - 2026-12-19
+
+- The window adapts to its size, live while it is resized (mockup 47):
+  - **Small** (below 1840 px wide - 1366 × 768, or 1920 × 1080 laptops at
+    125 %): spirit pool in one column; the top band is tighter (Players
+    boxes captioned R / a / b, "Promo Pack 2" with the full name in the
+    tooltip); lower map tiles, narrower adversary names; result band
+    176 px. With many players the cards show the portrait only and the
+    board as "board F" underneath. While the island is open the band folds
+    to one line, so the island gets the height.
+  - **Large** (from 2300 px, QHD): Launch and Roll stop at 380 px; the
+    room goes to the spirits - pool in three columns, cards up to 270 px;
+    adversary and scenario written out ("1st adversary", "level 4 of 6 ·
+    difficulty 7", "no second adversary", "+3 difficulty"). Map,
+    adversaries and scenarios stay at the top without a gap.
+- The smallest window is 1360 × 680 (was 1840 × 880).
+- The open island grows with the window (was capped at 940 × 660);
+  portraits and ships scale with it.
+
+## 1.0.13 - 2026-12-19
+
+- Top band: the difficulty scale is wider (334 px instead of 300), the six
+  player buttons sit a little further right; the expansions take a little
+  less gap. The smallest window is 1840 px wide now (was 1800), so the band
+  never overlaps.
+
+## 1.0.12 - 2026-12-19
+
+- The difficulty scale reaches 28, the hardest game there is (two
+  adversaries at their top levels, the hardest scenario, thematic boards,
+  extra board and a board apart); it stopped at 20.
+
+## 1.0.11 - 2026-12-19
+
+- The difficulty scale starts at 1, the easiest game there is (adversary
+  at level 0, no scenario, balanced boards); it used to start at -2.
+
+## 1.0.10 - 2026-12-19
+
+- Sweeping down the required column: with every seat taken, the oldest
+  mark makes way (a click still swaps out the one marked last). So the
+  golden boxes follow the hand - with 3 players the last three spirits
+  swept. Aspects of one spirit still share its single seat.
+
+## 1.0.9 - 2026-12-19
+
+- No tooltips while the mouse button is held: sweeping over the boxes made
+  each one flash its tooltip ("Blocked - never drawn" …) as a little window.
+
+## 1.0.8 - 2026-12-19
+
+- Never more golden boxes than players: a spirit and its aspects share one
+  seat, so marking an aspect required sets the plain spirit (and any other
+  aspect of it) back to allowed, and the other way round. With every seat
+  taken, the entry marked last steps back as before - also while sweeping
+  down the required column.
+
+## 1.0.7 - 2026-12-19
+
+- A ticked box no longer sends out a ring: it dips to about 80 % and comes
+  back, like a pressed key (mockup 45b, "soft press"), by click or sweep.
+
+## 1.0.6 - 2026-12-19
+
+- A spirit has one required aspect at most: marking another aspect of the
+  same spirit as required sets the first one back to allowed. A sweep over
+  the required column could mark several (e.g. Madness and Reach), and
+  only the first counted.
+
+## 1.0.5 - 2026-12-19
+
+- Sweeping over the boxes is no longer tied to one column: hold the left
+  button and every required / allowed / blocked box the pointer passes is
+  ticked. The sweep may start on a box or next to it (not on sliders,
+  scroll bars, lists or text fields).
+- A ticked box answers with a small ring that swells and fades, by click
+  or by sweep.
+
+## 1.0.4 - 2026-12-19
+
+- Press on a required / allowed / blocked box and drag up or down: every
+  box of that column the pointer passes gets ticked too (spirits, aspects,
+  adversaries). The pointer is followed in its own column only.
+
+## 1.0.3 - 2026-12-19
+
+- The corners and outline of each board picture are measured once and kept
+  in userdata/art/board-geometry.json; later starts read them from there
+  (measured again only when a picture changes). The traced seam edges on
+  the band look at the outline only, too. Window built in about 0.3 s
+  instead of 1.5 s.
+
+## 1.0.2 - 2026-12-19
+
+- First start without the game found: a window says so ("Spirit Island was
+  not found") and offers "Choose game folder…"; picked, the pictures are
+  copied right away. "Not now" keeps the drawn icons. Shown once; the gear
+  › fetch pictures works any time.
+
+## 1.0.1 - 2026-12-19
+
+- "reset to the shipping state" also empties the band: no rolled setup, no
+  roll history, the island closed. The shipping state is 1 player and no
+  scenario ticked (none ticked = play without a scenario).
+- Faster start: finding the corners of the board pictures for the island
+  scanned every pixel; it now looks at the outline only (window built in
+  about a third of the time).
+- The game's pictures are copied again by themselves after an update of
+  the app (new spirits) or of the game (new art), not only on the first
+  start.
+
 ## 1.0.0 - 2026-12-16
 
 First public release. The numbering starts afresh; the development builds

@@ -1,8 +1,9 @@
 """Copy the pictures from the user's own game, with a small progress window.
 
-On the first start (no pictures yet, game found) this runs before the main
-window is built, so the window comes up with the game's portraits, boards
-and ship in place. The settings dialog can run it again by hand.
+On the first start (no pictures yet, game found), and again after an update
+of the app or the game, this runs before the main window is built, so the
+window comes up with the game's portraits, boards and ship in place. The
+settings dialog can run it again by hand.
 """
 from __future__ import annotations
 
@@ -11,11 +12,12 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QDialog, QLabel, QProgressBar, QVBoxLayout
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QProgressBar,
+                               QPushButton, QVBoxLayout)
 
 from .. import extract, gamedir, paths, storage
 from . import icons, seal
-from .style import ACC2, DIM, LINE, PANEL2, QSS
+from .style import ACC2, DIM, LINE, PANEL2, QSS, WARN
 
 
 def have_art() -> bool:
@@ -109,16 +111,109 @@ def fetch(data: Path, parent=None) -> dict[str, int]:
     return dlg.result or {"portraits": 0, "boards": 0, "ship": 0}
 
 
+class NotFoundDialog(QDialog):
+    """First start without the game found: say so, and offer to pick the
+    folder. Shown once; the gear › fetch pictures does it later too."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Spirit Island Randomizer")
+        self.setWindowIcon(seal.window_icon("app"))
+        self.setStyleSheet(QSS)
+        self.setMinimumWidth(500)
+        self.root: Path | None = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel("<b>Spirit Island was not found</b>"))
+        info = QLabel("The app could not find the game in your Steam libraries, "
+                      "so it shows drawn icons for now. Point it to the game "
+                      "folder and it copies the spirit portraits, the boards "
+                      "and the ship from there.<br><br>"
+                      "Launching works either way.")
+        info.setWordWrap(True)
+        info.setStyleSheet(f"color: {DIM};")
+        lay.addWidget(info)
+        self.lbl = QLabel("")
+        self.lbl.setWordWrap(True)
+        self.lbl.setStyleSheet(f"color: {WARN};")
+        self.lbl.hide()
+        lay.addWidget(self.lbl)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        later = QPushButton("Not now")
+        later.clicked.connect(self.reject)
+        row.addWidget(later)
+        pick = QPushButton("Choose game folder…")
+        pick.setDefault(True)
+        pick.clicked.connect(self.on_pick)
+        row.addWidget(pick)
+        lay.addLayout(row)
+
+    def on_pick(self) -> None:
+        path = seal.file_dialog(self, "Spirit Island game folder", "",
+                                "folder", "dir")
+        if not path:
+            return
+        root = gamedir.game_root(path)
+        if root is None:
+            self.lbl.setText(f"No SpiritIsland_Data in {path} - pick the folder "
+                             "that holds it, usually <Steam library>\\steamapps"
+                             "\\common\\Spirit Island.")
+            self.lbl.show()
+            self.adjustSize()
+            return
+        self.root = root
+        self.accept()
+
+
+def _art_key(root: Path) -> str:
+    """What the pictures were copied from: the app's list of spirits,
+    aspects and scenarios, and the game's own files. When an update of the
+    app adds a spirit, or the game itself is updated, the key changes and
+    the pictures are copied again."""
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        h.update(paths.content_file().read_bytes())
+    except OSError:
+        pass
+    data = root / gamedir.DATA
+    h.update(str(root).encode())
+    for f in extract.sources(data):
+        try:
+            h.update(f"{f.name}:{f.stat().st_size}".encode())
+        except OSError:
+            continue
+    return h.hexdigest()[:16]
+
+
 def on_start() -> None:
-    """First start: no pictures yet, the game is installed - fetch them.
-    Tried once per game folder, so a game without pictures does not ask
-    again on every start."""
-    if have_art() or not extract.available():
+    """Copy the pictures when there are none yet, and again after an update
+    of the app or the game (new spirits, new art). Done once per state, so a
+    game without pictures does not ask again on every start."""
+    if not extract.available():
         return
     app = storage.load_app_settings()
     root = gamedir.find(app.get("game_dir"))
-    if root is None or app.get("art_tried") == str(root):
+    if root is None:
+        # Not found and nothing to show yet: say so once, offer the folder.
+        if have_art() or app.get("art_hint_done"):
+            return
+        dlg = NotFoundDialog()
+        dlg.exec()
+        app["art_hint_done"] = True
+        if dlg.root is not None:
+            app["game_dir"] = str(dlg.root)
+        storage.save_app_settings(app)
+        if dlg.root is None:
+            return
+        root = dlg.root
+    key = _art_key(root)
+    if app.get("art_key") == key:
         return
     fetch(root / gamedir.DATA)
-    app["art_tried"] = str(root)
+    app = storage.load_app_settings()
+    app["art_key"] = key
+    app.pop("art_tried", None)
     storage.save_app_settings(app)

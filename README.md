@@ -8,17 +8,19 @@ Set your rules, hit **Roll**, and the Randomizer throws together a new
 Spirit Island game – spirits, aspects, boards, adversaries, scenario – and
 starts it on Steam with one click.
 
-![The app after a roll](docs/images/overview.png)
+![Set your rules, roll, launch in Steam](docs/images/demo.gif)
 
 ## Start
 
 1. Download the zip from [Releases](https://github.com/ToweringRoot/Spirit-Island-Randomizer/releases), unzip, run `SpiritIslandRandomizer.exe`.
 2. Windows warning *"Windows protected your PC"*: **More info › Run anyway**.
-3. First start: the app copies the pictures from your installed game (once, a few seconds).
+3. First start: the app copies the pictures from your installed game (a few seconds; again after updates).
 
 Needs Windows and Spirit Island on Steam.
 
 ## The window
+
+![The app after a roll](docs/images/overview.png)
 
 | | |
 |---|---|
@@ -41,6 +43,7 @@ Needs Windows and Spirit Island on Steam.
 
 **required** – always · **allowed** – maybe · **blocked** – never.
 An aspect counts as its own version of the spirit.
+Hold the mouse button and sweep over the boxes to tick many at once.
 
 ## Extra board and board apart
 

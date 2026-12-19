@@ -114,8 +114,11 @@ of power cards. Takes decisions away, makes games comparable and helps while
 learning an unfamiliar spirit. **Events** have a small group of their own in
 the header, next to the players.
 
-**The window** has three parts and is laid out for a full-HD screen (at
-least 1800 px wide). On top a band with configuration, difficulty, players
+**The window** has three parts. It adapts to its width, live while it is
+resized: below 1840 px (most laptops at 125 % scaling) the spirit pool has one
+column and the band is tighter; from 2300 px (QHD) the pool has three columns
+and adversary and scenario are written out in full. Smallest window 1360 × 680.
+On top a band with configuration, difficulty, players
 (1–6),
 expansions and events. In the middle the spirit pool on the left, in two
 columns that scroll together (a spirit always stays with its aspects), and on

@@ -41,7 +41,7 @@ from .config_menu import ConfigPicker
 from .island import IslandButton, IslandOverlay, Seat, render as render_island
 from .motion import DieRoller, FlipOverlay, GoldCard, Lift, ShineClock, SlotNumber, DIE_BOX
 from .style import ACC2, DIM, FG, LINE, OFF, PANEL2, QSS, WARN
-from .widgets import (NAME_W, BoardToggle, ElideLabel, FitLabel, faded, Chip, DualStateHeader,
+from .widgets import (NAME_W, BoardToggle, BoxPaint, ElideLabel, FitLabel, faded, Chip, DualStateHeader,
                       DualStateRow, MarkAllBox, RangeSlider, SLOT_BG, board_art,
                       StateHeaderBar, StateRow, fill_icons, glyph_icon,
                       icon_label, pending_icons, SEAM_NAMES)
@@ -69,6 +69,30 @@ ADV_PIC = 36              # flag in a half of the adversary card
 INFO_PIC = 50             # adversary and scenario picture
 CHIP_H = 26
 
+
+# The layout follows the window, live while it is resized: three sizes.
+# Small (most laptops at 125 %) and large (QHD) windows get their own set.
+TIER_COMPACT_BELOW = 1840     # narrower: one pool column, a tighter band
+TIER_WIDE_FROM = 2300         # wider: three pool columns, written-out band
+_NORMAL = dict(pool_cols=2, band=(286, 334, 530, 186), band_margin=16,
+               tri_col=50, tri_name=130, tri_heads=("R", "allowed", "blocked"),
+               foot_h=200, map_h=50, map_art=62, adv_name=236,
+               adv_w=380, diff_w=104, ctrl_min=300, ctrl_max=16777215,
+               cards_max=1100, card_max=250, card_min=120,
+               exp_short=False, prog="Power Progression", wide_text=False)
+TIERS = {
+    "compact": {**_NORMAL, "pool_cols": 1, "band": (194, 184, 432, 118),
+                "band_margin": 10, "tri_col": 28, "tri_name": 124,
+                "tri_heads": ("R", "a", "b"), "foot_h": 176, "map_h": 38,
+                "map_art": 44, "adv_name": 184, "adv_w": 300, "diff_w": 98,
+                "ctrl_min": 250, "ctrl_max": 330, "card_min": 74,
+                "exp_short": True, "prog": "Progression"},
+    "normal": _NORMAL,
+    "wide": {**_NORMAL, "pool_cols": 3, "foot_h": 210, "adv_w": 600,
+             "diff_w": 110, "ctrl_max": 380, "cards_max": 1500,
+             "card_max": 270, "wide_text": True},
+}
+MIN_WINDOW = (1360, 680)
 
 NO_SCENARIO = "__no_scenario__"   # key of the tag that stands for "none"
 
@@ -253,10 +277,16 @@ class MainWindow(QMainWindow):
         self._players = 2
         self._folded = False
 
+        # hold the button and sweep over state boxes: each one is ticked
+        self._painter = BoxPaint(self)
+        QApplication.instance().installEventFilter(self._painter)
+
         self.setWindowTitle(f"{APP_NAME} {VERSION}")
         self.setWindowIcon(seal.window_icon("app"))
         self.resize(1880, 1000)
-        self.setMinimumSize(1800, 880)
+        self.setMinimumSize(*MIN_WINDOW)     # smaller windows get the compact layout
+        self._tier: str | None = None
+        self._tt = TIERS["normal"]          # what the widgets are built with
         self.setStyleSheet(QSS)
 
         icons.assign_monograms(
@@ -278,10 +308,7 @@ class MainWindow(QMainWindow):
         body_lay.setSpacing(12)
         # The pool is as wide as its rows and no wider - every pixel beyond
         # that would only be empty paper; the sections on the right take it.
-        gallery = self._gallery()
-        gallery.setFixedWidth(2 * POOL_COL_W + POOL_GAP + 2
-                              + self.style().pixelMetric(
-                                  QStyle.PixelMetric.PM_ScrollBarExtent))
+        gallery = self.gallery = self._gallery()
         body_lay.addWidget(gallery)
         body_lay.addWidget(self._right_column(), 1)
         outer.addWidget(body, 1)
@@ -292,7 +319,8 @@ class MainWindow(QMainWindow):
         # The island: a small button on the band's top edge, and the island
         # itself unfolding over everything above the band.
         self.island_ov = IslandOverlay(central)
-        self.island_ov.on_closed = lambda: self.island_btn.setChecked(False)
+        self.island_ov.on_closed = self._island_closed
+        self._fold_for_island = False
         self.island_btn = IslandButton(central)
         self.island_btn.clicked.connect(self.on_island)
         self.island_btn.set_island(None)          # greyed out until a roll
@@ -301,6 +329,8 @@ class MainWindow(QMainWindow):
         # itself changing size.
         for w in (central, self.frm_result, self.blk_adv, self.ctl):
             w.installEventFilter(self)
+
+        self._apply_tier(self._tier_for(self.width()))
 
         status = QLabel(self._status_text())
         status.setObjectName("mini")
@@ -318,6 +348,105 @@ class MainWindow(QMainWindow):
         else:
             self._refresh_cards(force=True)
             self._update_history_buttons()
+
+    # ---- three sizes of the layout, switched live
+    @staticmethod
+    def _tier_for(width: int) -> str:
+        if width < TIER_COMPACT_BELOW:
+            return "compact"
+        return "wide" if width >= TIER_WIDE_FROM else "normal"
+
+    def _layout_pool(self, n: int) -> None:
+        """Deal the spirit blocks (a spirit with its aspects) out over n
+        columns, each as near an equal share as whole blocks allow."""
+        sizes = [1 + (len(self.content.aspects_for(row.key))
+                      if body is not None else 0)
+                 for row, body in self._pool_blocks]
+        total, run = sum(sizes), 0
+        for cl in self._pool_lays:
+            while cl.count():
+                cl.takeAt(0)
+        for (row, body), size in zip(self._pool_blocks, sizes):
+            col = min(n - 1, int((run + size / 2) * n / total))
+            run += size
+            self._pool_lays[col].addWidget(row)
+            if body is not None:
+                self._pool_lays[col].addWidget(body)
+        for i, cl in enumerate(self._pool_lays):
+            cl.addStretch(1)
+            self._pool_cols[i].setVisible(i < n)
+            self._pool_holders[i].setVisible(i < n)
+
+    def _apply_tier(self, name: str) -> None:
+        """Bring every size that depends on the window in line with it."""
+        if name == self._tier:
+            return
+        first = self._tier is None
+        self._tier = name
+        tt = self._tt = TIERS[name]
+        self.setUpdatesEnabled(False)
+        try:
+            # the band
+            for g, width in zip(self._band_groups, tt["band"]):
+                g.setFixedWidth(width)
+            m = tt["band_margin"]
+            for g in self._band_groups:
+                g.layout().setContentsMargins(m, 0, m, 0)
+            col = tt["tri_col"]
+            for t, text in zip(self._tri_heads, tt["tri_heads"]):
+                t.setText(text)
+                t.setFixedWidth(col)
+            for lbl, boxes in self._tri_parts:
+                lbl.setFixedWidth(tt["tri_name"])
+                for box in boxes:
+                    box.setFixedWidth(col)
+                    box.setStyleSheet("QCheckBox { margin-left: %dpx; }" % (col // 2 - 7))
+            for e in self.content.expansions:
+                c = self.chk_exp.get(e.id)
+                if c is not None:
+                    c.setText(amp(e.name.split(" (")[0] if tt["exp_short"] else e.name))
+            self.chk_prog.setText(tt["prog"])
+
+            # the pool
+            n = tt["pool_cols"]
+            self._layout_pool(n)
+            self.gallery.setFixedWidth(
+                n * POOL_COL_W + (n - 1) * POOL_GAP + 2
+                + self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent))
+
+            # map and adversaries
+            for t in self.board_rows.values():
+                t.set_height(tt["map_h"], tt["map_art"])
+            for r in self.adv_rows.values():
+                r.set_name_width(tt["adv_name"])
+            self.adv_hdr.set_name_width(tt["adv_name"])
+            self._adv_inner.layout().activate()
+            self._adv_area.setMinimumWidth(
+                self._adv_inner.sizeHint().width() + 4
+                + self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent))
+            wide = name == "wide"
+            self._right_lay.setStretchFactor(self._right_below, 0 if wide else 1)
+            self._right_lay.setStretch(self._right_lay.count() - 1, 1 if wide else 0)
+
+            # the result band
+            self.blk_spirits.setMaximumWidth(tt["cards_max"])
+            self.blk_adv.setFixedWidth(tt["adv_w"])
+            self.blk_diff.setFixedWidth(tt["diff_w"])
+            self.ctl.setMinimumWidth(tt["ctrl_min"])
+            written = tt["wide_text"]
+            for half, tag in zip(self.adv_halves, ("1ST", "2ND")):
+                half["tag"].setText(tag + (" ADVERSARY" if written else ""))
+                half["sub"].setVisible(written)
+            self.lbl_adv_none.setText("no second adversary" if written else "no 2nd")
+            self.adv_none.setFixedWidth(150 if written else 78)
+            self._set_folded(self._folded)
+        finally:
+            self.setUpdatesEnabled(True)
+        if not first and self.setup is not None and not self._roll_failed:
+            self._render_setup(self.setup)
+        elif not first:
+            self._refresh_cards(force=True)
+        QTimer.singleShot(0, self._place_island)
 
     def _status_text(self) -> str:
         n = icons.have_real_images()
@@ -355,6 +484,7 @@ class MainWindow(QMainWindow):
         self.chk_aspects.toggled.connect(self.on_aspects_toggled)
         bar.addWidget(self.chk_aspects)
         self.chk_prog = QCheckBox("Power Progression")
+        self.chk_prog.setToolTip("Power Progression")
         self.chk_prog.setToolTip(
             "A fixed card sequence instead of a choice: every spirit gets\n"
             "its predefined row of power cards. Takes decisions away and\n"
@@ -375,7 +505,8 @@ class MainWindow(QMainWindow):
         heads.setContentsMargins(0, 0, 0, 0)
         heads.setSpacing(POOL_GAP)
         self.spirit_hdrs: list[StateHeaderBar] = []
-        for _ in range(2):
+        self._pool_holders: list[QWidget] = []
+        for _ in range(3):
             holder = QWidget()
             holder.setObjectName("hdrbar")
             holder.setFixedWidth(POOL_COL_W)
@@ -385,6 +516,7 @@ class MainWindow(QMainWindow):
             hdr.apply_all.connect(self.on_spirits_mark_all)
             hl.addWidget(hdr)
             self.spirit_hdrs.append(hdr)
+            self._pool_holders.append(holder)
             heads.addWidget(holder)
         heads.addStretch(1)
         lay.addLayout(heads)
@@ -407,7 +539,8 @@ class MainWindow(QMainWindow):
         cols_lay.setContentsMargins(0, 0, 0, 0)
         cols_lay.setSpacing(POOL_GAP)
         columns = []
-        for _ in range(2):
+        self._pool_cols: list[QWidget] = []
+        for _ in range(3):
             col = QWidget()
             col.setObjectName("poolcol")
             col.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -416,6 +549,7 @@ class MainWindow(QMainWindow):
             cl.setContentsMargins(POOL_PAD - 1, 2, 0, 2)
             cl.setSpacing(0)
             columns.append(cl)
+            self._pool_cols.append(col)
             cols_lay.addWidget(col, 0, Qt.AlignmentFlag.AlignTop)
         cols_lay.addStretch(1)
 
@@ -423,16 +557,14 @@ class MainWindow(QMainWindow):
         self.aspect_rows: dict[str, StateRow] = {}
         self.aspect_bodies: dict[str, QWidget] = {}
 
-        sizes = [1 + len(self.content.aspects_for(s.id)) for s in self.content.spirits]
-        half, run, split = sum(sizes) / 2, 0, len(sizes)
-        for i, n in enumerate(sizes):
-            if run + n / 2 > half:
-                split = i
-                break
-            run += n
-
+        # Each spirit with its aspects is one block; the blocks are dealt
+        # out over the columns by _layout_pool, as many as the window takes.
+        self._pool_lays = columns
+        self._pool_blocks: list[tuple[QWidget, QWidget | None]] = []
+        holder = QWidget()                   # parent until the first dealing
+        holder.setObjectName("hdrbar")
+        rows = QVBoxLayout(holder)
         for i, s in enumerate(self.content.spirits):
-            rows = columns[0 if i < split else 1]
             names = self.content.aspects_for(s.id)
             row = StateRow(s.id, s.name, expandable=bool(names),
                            elements=self.content.elements_for(s.id))
@@ -441,6 +573,7 @@ class MainWindow(QMainWindow):
             rows.addWidget(row)
 
             if not names:
+                self._pool_blocks.append((row, None))
                 continue
 
             body = QWidget()
@@ -464,11 +597,12 @@ class MainWindow(QMainWindow):
             body.setVisible(True)
             row.set_open(True)
             self.aspect_bodies[s.id] = body
+            self._pool_blocks.append((row, body))
             row.toggled_open.connect(self.on_spirit_expand)
 
-        for cl in columns:
-            cl.addStretch(1)
-        area = scroll_column(inner, 300)
+        self._layout_pool(2)
+        holder.deleteLater()
+        area = scroll_column(inner, 200)
         area.setFrameShape(QFrame.Shape.NoFrame)
         return area
 
@@ -491,18 +625,21 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(4, 6, 4, 8)
         lay.setSpacing(0)
 
+        self._band_groups: list[QWidget] = []
         for builder, width in ((self._config_row, 286),
-                               (self._difficulty, 300),
+                               (self._difficulty, 334),
                                (self._players_group, 530),
                                (self._events_group, 186)):
             g, gl = band_group(width)
             gl.addWidget(builder())
             lay.addWidget(g)
             lay.addWidget(vline())
+            self._band_groups.append(g)
 
         g, gl = band_group()
         gl.addWidget(self._expansions())
         lay.addWidget(g, 1)
+        self._band_groups.append(g)
         return band
 
     @staticmethod
@@ -601,7 +738,7 @@ class MainWindow(QMainWindow):
         hl.addStretch(1)
         w, lay = self._band_lines(head)
 
-        self.sld_diff = RangeSlider(-2, 20)
+        self.sld_diff = RangeSlider(1, 28)      # easiest game 1, hardest 28
         self.sld_diff.changed.connect(self.on_range_changed)
         lay.addWidget(self._band_line(self.sld_diff))
 
@@ -624,6 +761,8 @@ class MainWindow(QMainWindow):
         lbl = QLabel(name)
         lbl.setToolTip(tip)
         lbl.setFixedWidth(TRI_NAME_W)
+        boxes = []
+        self._tri_parts.append((lbl, boxes))
         lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lbl.setContentsMargins(0, 0, 10, 0)
         hl.addWidget(lbl)
@@ -637,6 +776,7 @@ class MainWindow(QMainWindow):
             box.setToolTip(f"{name}: {t}")
             box.setFixedWidth(TRI_COL)
             box.setStyleSheet("QCheckBox { margin-left: %dpx; }" % (TRI_COL // 2 - 7))
+            boxes.append(box)
             grp.addButton(box, state)
             hl.addWidget(box)
         grp.idToggled.connect(lambda _id, on: on and self.on_widget_changed())
@@ -651,8 +791,11 @@ class MainWindow(QMainWindow):
         hh.setSpacing(0)
         hh.addWidget(group_header("PLAYERS"))
         hh.addStretch(1)
+        self._tri_parts: list[tuple[QLabel, list[QCheckBox]]] = []
+        self._tri_heads: list[QLabel] = []
         for text in ("R", "allowed", "blocked"):
             t = QLabel(text)
+            self._tri_heads.append(t)
             t.setObjectName("colhdr")
             t.setFixedWidth(TRI_COL)
             t.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
@@ -676,7 +819,10 @@ class MainWindow(QMainWindow):
             "spirit's board or the extra board. The game calls it an\n"
             "archipelago (needs Jagged Earth); difficulty +1.")
         # the player buttons, then the two rows in a column of their own
-        lay.addWidget(self._band_line(*buttons, 1, row_extra, spacing=5))
+        gap = QWidget()
+        gap.setObjectName("hdrbar")
+        gap.setFixedWidth(12)              # the buttons sit a little to the right
+        lay.addWidget(self._band_line(gap, *buttons, 1, row_extra, spacing=5))
         lay.addWidget(self._band_line(1, row_apart))
         self.grp_players.idToggled.connect(self.on_players_changed)
         return w
@@ -689,8 +835,10 @@ class MainWindow(QMainWindow):
             "Event cards from Branch & Claw / Jagged Earth")
         self.chk_events.toggled.connect(self.on_widget_changed)
         lay.addWidget(self._band_line(self.chk_events, 1))
-        note = QLabel("Branch & Claw, Jagged Earth")
+        note = ElideLabel("Branch & Claw, Jagged Earth")
         note.setObjectName("mini")
+        note.setToolTip("Branch & Claw, Jagged Earth")
+        note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         lay.addWidget(self._band_line(note, 1))
         return w
 
@@ -703,7 +851,7 @@ class MainWindow(QMainWindow):
 
         grid = QGridLayout()
         grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(16)
+        grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(BAND_GAP)
         self.chk_exp: dict[str, QCheckBox] = {}
         # Two lines, filled down the columns, each as high as the control
@@ -711,6 +859,7 @@ class MainWindow(QMainWindow):
         rows = 2
         for i, e in enumerate(self.content.expansions):
             c = QCheckBox(amp(e.name))
+            c.setToolTip(e.name)
             c.setFixedHeight(BAND_LINE_H)
             c.toggled.connect(self.on_widget_changed)
             self.chk_exp[e.id] = c
@@ -734,6 +883,10 @@ class MainWindow(QMainWindow):
         below.addWidget(self._adversaries(), 0, Qt.AlignmentFlag.AlignTop)
         below.addWidget(self._scenarios(), 1)
         lay.addLayout(below, 1)
+        # Wide window: everything at the top, the room below stays empty
+        # instead of opening a gap between map and adversaries.
+        self._right_lay, self._right_below = lay, below
+        lay.addStretch(0)
         return w
 
     def _map(self) -> QWidget:
@@ -832,6 +985,7 @@ class MainWindow(QMainWindow):
             rows.addWidget(r)
         rows.addStretch(1)
         area = scroll_column(inner, 110)
+        self._adv_area, self._adv_inner = area, inner
         area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setMaximumHeight(inner.sizeHint().height() + 2)
@@ -1106,6 +1260,7 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(5, 5, 5, 5)
         lay.setSpacing(6)
         self.adv_halves = []
+        tags = []
         for slot, tag in (("lead", "1ST"), ("support", "2ND")):
             half = QFrame()
             half.setObjectName("advhalf")
@@ -1123,6 +1278,7 @@ class MainWindow(QMainWindow):
             t = QLabel(tag)
             t.setObjectName("advtag")
             text.addWidget(t)
+            tags.append(t)
             # Long names break at a word onto a second line instead of
             # being cut off ("Habsburg / Monarchy").
             name = FitLabel("")
@@ -1130,6 +1286,11 @@ class MainWindow(QMainWindow):
             name.setSizePolicy(QSizePolicy.Policy.Ignored,
                                QSizePolicy.Policy.Preferred)
             text.addWidget(name)
+            # large window: the level written out under the name
+            sub = QLabel("")
+            sub.setObjectName("mini")
+            sub.setVisible(False)
+            text.addWidget(sub)
             text.addStretch(1)
             hl.addLayout(text, 1)
             lv = QVBoxLayout()
@@ -1147,14 +1308,14 @@ class MainWindow(QMainWindow):
             hl.addLayout(lv)
             lay.addWidget(half, 1)
             self.adv_halves.append({"frame": half, "pic": pic, "name": name,
-                                    "lvl": num, "cap": cap})
+                                    "lvl": num, "cap": cap, "sub": sub, "tag": t})
         self.adv_none = QFrame()
         self.adv_none.setObjectName("advnone")
         self.adv_none.setStyleSheet("QFrame#advnone { background: transparent;"
                                     " border: 1.5px dashed #d6c9ab;"
                                     " border-radius: 7px; }")
         nl = QHBoxLayout(self.adv_none)
-        none = QLabel("no 2nd")
+        none = self.lbl_adv_none = QLabel("no 2nd")
         none.setObjectName("mini")
         none.setAlignment(Qt.AlignmentFlag.AlignCenter)
         nl.addWidget(none)
@@ -1171,6 +1332,7 @@ class MainWindow(QMainWindow):
                 half["pic"].clear()
                 half["name"].setText("")
                 half["lvl"].setText("")
+                half["sub"].setText("")
                 half["cap"].setVisible(False)
                 half["frame"].setToolTip("")
                 continue
@@ -1180,6 +1342,9 @@ class MainWindow(QMainWindow):
                                                    kind="adversary"))
             half["name"].setText(amp(name))
             half["lvl"].setText(str(level))
+            adv = next((a for a in self.content.adversaries if a.id == aid), None)
+            half["sub"].setText(f"level {level} of 6 · difficulty {adv.diff(level)}"
+                                if adv else "")
             half["cap"].setVisible(True)
             half["frame"].setToolTip(f"{name}, level {level}")
         has_second = support is not None
@@ -1217,8 +1382,8 @@ class MainWindow(QMainWindow):
         # Folded, the buttons stand in one row - Roll, Launch, the icons.
         self.ctl_lay.setDirection(QBoxLayout.Direction.RightToLeft if folded
                                   else QBoxLayout.Direction.TopToBottom)
-        self.ctl.setMaximumWidth(CTRL_FOLDED_W if folded else 16777215)
-        self.frm_result.setFixedHeight(FOOT_FOLDED_H if folded else FOOT_H)
+        self.ctl.setMaximumWidth(CTRL_FOLDED_W if folded else self._tt["ctrl_max"])
+        self.frm_result.setFixedHeight(FOOT_FOLDED_H if folded else self._tt["foot_h"])
 
     def _animate_result(self, show: bool) -> None:
         """Used to be a drawer - now the band simply sits there."""
@@ -1226,6 +1391,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:           # noqa: N802 (Qt)
         super().resizeEvent(event)
+        if hasattr(self, "frm_result") and self._tier_for(self.width()) != self._tier:
+            QTimer.singleShot(0, lambda: self._apply_tier(self._tier_for(self.width())))
         QTimer.singleShot(0, self._fit_cards)
         QTimer.singleShot(0, self._place_island)
 
@@ -1283,11 +1450,22 @@ class MainWindow(QMainWindow):
         self.island_ov.set_island(boards, seats, river, fleet, apart)
         self._place_island()
 
+    def _island_closed(self) -> None:
+        self.island_btn.setChecked(False)
+        if self._fold_for_island:
+            self._fold_for_island = False
+            self._set_folded(False)
+
     def on_island(self) -> None:
         if self.island_ov.isVisible() and self.island_ov.anim.endValue() == 1.0:
             self.island_ov.close_island()
             self.island_btn.setChecked(False)
             return
+        # Small window: the band folds to one line while the island is open,
+        # so the island gets the height - Roll and Launch stay in reach.
+        self._fold_for_island = self._tier == "compact" and not self._folded
+        if self._fold_for_island:
+            self._set_folded(True)
         self._place_island()
         c = self.island_btn.geometry().center()
         self.island_btn.setChecked(True)
@@ -1356,8 +1534,9 @@ class MainWindow(QMainWindow):
         n = self._card_count()
         if not n:
             return 0
-        avail = self.cards_box.width() if self.cards_box.width() > 50 else CARDS_MAX
-        return max(120, min(CARD_MAX, (avail - CARD_GAP * (n - 1)) // n))
+        tt = self._tt
+        avail = self.cards_box.width() if self.cards_box.width() > 50 else tt["cards_max"]
+        return max(tt["card_min"], min(tt["card_max"], (avail - CARD_GAP * (n - 1)) // n))
 
     def _refresh_cards(self, force: bool = False) -> None:
         """Bring the cards in line with roll, player count and required
@@ -1428,8 +1607,12 @@ class MainWindow(QMainWindow):
         """
         self._clear_cards()
         cw = self._card_w = self._card_width()
+        # narrow cards (many players in a small window): the portrait alone,
+        # the board as a letter underneath - the island shows its shape
+        tiny = cw < 116
         pz, bz, fz = ((72, 92, 14) if cw >= 230 else
-                      (64, 80, 13.5) if cw >= 190 else (54, 62, 12.5))
+                      (64, 80, 13.5) if cw >= 190 else
+                      (48, 52, 11) if tiny else (54, 62, 12.5))
         # a spirit a required aspect pulls in counts as required, too
         marked = [sid for sid, _ in self._required_seats()]
         sides = self._board_sides(items, extra)
@@ -1466,10 +1649,12 @@ class MainWindow(QMainWindow):
                     f'({html.escape(aspect)})</span>') if aspect else ""
             card = self._card(cw, pz, fz, "cardpale" if pending
                               else "gold" if required else "card",
-                              [pic, art],
+                              [pic] if tiny else [pic, art],
                               f'<span style="color: {colour}">{html.escape(name)}'
-                              f'</span>{tail}',
-                              "required · not rolled yet" if pending else "")
+                              f'</span>{"" if tiny else tail}',
+                              ("required" if tiny else "required · not rolled yet")
+                              if pending else
+                              (f"board {self._board_short(board)}" if tiny else ""))
             full = f"{name} ({aspect})" if aspect else name
             card.setToolTip(full + ("  ·  required" if required else "")
                             + ("  ·  roll again to place it" if pending else ""))
@@ -1743,7 +1928,7 @@ class MainWindow(QMainWindow):
             pool_text += f" · {len(cfg.allowed_aspects())} aspects allowed"
         self.lbl_pool.setText(pool_text)
         self.lbl_scen.setText(f"{len(cfg.scenarios)} ticked"
-                              if cfg.scenarios else "nothing - never a scenario")
+                              if cfg.scenarios else "none ticked - no scenario")
         self.lbl_boards.setText(f"{len(cfg.boards)} selected")
         adv = f"{len(cfg.lead_pool())} for slot 1"
         adv += (f" · {len(cfg.support_pool())} for slot 2" if cfg.supporting
@@ -1772,12 +1957,16 @@ class MainWindow(QMainWindow):
 
     def _make_room(self, spirit: str | None, new_name: str) -> None:
         """A newly required spirit or aspect needs a seat: with every seat
-        taken, the entry marked last goes back to allowed."""
+        taken, one entry goes back to allowed - the one marked last on a
+        click, the oldest one during a sweep."""
         seats = [sid for sid, _ in self.cfg.seat_order(self.content)]
         if spirit in seats or len(seats) < self.cfg.players \
                 or not self.cfg.required_order:
             return
-        last = self.cfg.required_order[-1]
+        # A click swaps out the entry marked last; a sweep down the column
+        # pushes out the oldest, so the golden boxes follow the hand.
+        last = self.cfg.required_order[0 if getattr(self, "_sweeping", False)
+                                       else -1]
         if last.startswith(Config.ASPECT):
             self.cfg.set_aspect(last[len(Config.ASPECT):], ALLOWED)
         else:
@@ -1786,10 +1975,31 @@ class MainWindow(QMainWindow):
         self._note(f"{self.cfg.players} player(s): {self._entry_name(last)} back "
                    f"to allowed, {new_name} is required now.")
 
+    def _one_mark_per_spirit(self, sid: str | None, keep: str) -> bool:
+        """A spirit takes one seat and shows one golden box: the spirit
+        itself or one of its aspects. Marking one sets the others of the
+        same spirit back to allowed. keep: the entry being marked ("" for
+        the spirit, else the aspect's name). Returns whether anything moved."""
+        moved = False
+        if sid is None:
+            return False
+        if keep and self.cfg.spirit_states.get(sid) == REQUIRED:
+            self.cfg.set_spirit(sid, ALLOWED)
+            moved = True
+        for other in self.content.aspects_for(sid):
+            if other != keep and self.cfg.aspect_states.get(other) == REQUIRED:
+                self.cfg.set_aspect(other, ALLOWED)
+                moved = True
+        return moved
+
     def on_spirit_state(self, sid: str, state: int) -> None:
-        if state == REQUIRED and self.cfg.spirit_states.get(sid) != REQUIRED:
+        fresh = state == REQUIRED and self.cfg.spirit_states.get(sid) != REQUIRED
+        if fresh:
+            self._one_mark_per_spirit(sid, "")
             self._make_room(sid, self.content.spirit_name(sid))
         self.cfg.set_spirit(sid, state)
+        if fresh:
+            self._show_states()          # the boxes follow, this one included
         storage.save_settings(self.cfg)
         self._refresh_required_limit()
         self._refresh_visibility()
@@ -1888,10 +2098,17 @@ class MainWindow(QMainWindow):
 
     def on_aspect_state(self, key: str, state: int) -> None:
         name = key.split(":", 1)[1]
-        if state == REQUIRED and self.cfg.aspect_states.get(name) != REQUIRED \
-                and self.cfg.aspects:
-            self._make_room(self.content.spirit_of_aspect(name), name)
+        fresh = state == REQUIRED and self.cfg.aspect_states.get(name) != REQUIRED
+        if fresh:
+            sid = self.content.spirit_of_aspect(name)
+            # one golden box per spirit: neither the plain spirit nor another
+            # of its aspects stays required beside this one
+            self._one_mark_per_spirit(sid, name)
+            if self.cfg.aspects:
+                self._make_room(sid, name)
         self.cfg.set_aspect(name, state)
+        if fresh:
+            self._show_states()
         storage.save_settings(self.cfg)
         self._refresh_visibility()
         self.update_hint()
@@ -2058,6 +2275,17 @@ class MainWindow(QMainWindow):
         self.cfg = Config.default(self.content)
         self.apply_config()
         storage.save_settings(self.cfg)
+        # the band starts empty too: no roll, no history
+        if self.island_btn.isChecked():
+            self.on_island()
+        self.setup = None
+        self.history = []
+        self.hist_pos = 0
+        storage.save_history(self.history)
+        self._band_msg = None
+        self._roll_failed = False
+        self._update_history_buttons()
+        self._refresh_cards(force=True)
         self._pmsg("Shipping state restored.")
 
     def on_export(self) -> None:
@@ -2166,7 +2394,8 @@ class MainWindow(QMainWindow):
             self.pic_scen.setPixmap(icons.round_icon(c.scenario, name, INFO_PIC))
             self.pic_scen.setStyleSheet("")
             self.cap_scen.setText(amp(name))
-            self.sub_scen.setText(f"+{sc.difficulty} · {events}" if sc else events)
+            more = " difficulty" if self._tt["wide_text"] else ""
+            self.sub_scen.setText(f"+{sc.difficulty}{more} · {events}" if sc else events)
             tail.append(name)
         else:
             self.pic_scen.clear()

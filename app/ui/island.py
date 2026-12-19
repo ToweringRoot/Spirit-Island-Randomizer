@@ -17,11 +17,49 @@ from PySide6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath, QPen,
 from PySide6.QtWidgets import QAbstractButton, QWidget
 
 from ..model import island_layout, layout_pairs
+from .. import paths
 from . import icons
 from .style import ACC2, DIM, FG, OFF
 
 _CORNERS: dict = {}
 _HULL: dict = {}             # silhouette extremes, for the true bounds
+
+
+_GEOM_FILE = "board-geometry.json"
+_geom: dict | None = None        # bid -> {"stamp", "corners", "hull"}
+
+
+def _geom_cache() -> dict:
+    """Corners and outline of each board, kept on disk: the pictures do not
+    change, so they are measured once, not on every start."""
+    global _geom
+    if _geom is None:
+        import json
+        try:
+            _geom = json.loads((paths.art_dir() / _GEOM_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _geom = {}
+    return _geom
+
+
+def _save_geom() -> None:
+    import json
+    try:
+        paths.art_dir().mkdir(parents=True, exist_ok=True)
+        (paths.art_dir() / _GEOM_FILE).write_text(json.dumps(_geom), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _board_stamp(bid: str) -> str | None:
+    """Which picture file a board comes from, with size and date: a new
+    picture (after fetching again) is measured afresh."""
+    for suffix in icons.SUFFIXES:
+        f = icons.boards_dir() / f"{bid}{suffix}"
+        if f.is_file():
+            st = f.stat()
+            return f"{f}:{st.st_size}:{int(st.st_mtime)}"
+    return None
 
 
 def board_corners(bid: str) -> list[QPointF] | None:
@@ -30,14 +68,27 @@ def board_corners(bid: str) -> list[QPointF] | None:
     corners come from the silhouette (top-left follows from the other three)."""
     if bid in _CORNERS:
         return _CORNERS[bid]
+    stamp = _board_stamp(bid)
+    known = _geom_cache().get(bid)
+    if stamp and known and known.get("stamp") == stamp:
+        _CORNERS[bid] = [QPointF(*p) for p in known["corners"]]
+        _HULL[bid] = [QPointF(*p) for p in known["hull"]]
+        return _CORNERS[bid]
     src = icons.board_image(bid)
     if src is None:
         _CORNERS[bid] = None
         return None
     a = src.toImage().convertToFormat(QImage.Format.Format_Alpha8)
     w, h = a.width(), a.height()
-    pts = [(x, y) for y in range(0, h, 2) for x in range(0, w, 2)
-           if a.pixelColor(x, y).alpha() > 128]
+    # Only the outline can hold an extreme point: per row the leftmost and
+    # the rightmost solid pixel are enough.
+    pts = []
+    for y in range(0, h, 2):
+        row = [x for x in range(0, w, 2) if a.pixelColor(x, y).alpha() > 128]
+        if row:
+            pts.append((row[0], y))
+            if row[-1] != row[0]:
+                pts.append((row[-1], y))
     if not pts:
         _CORNERS[bid] = None
         return None
@@ -46,11 +97,16 @@ def board_corners(bid: str) -> list[QPointF] | None:
         return max(pts, key=lambda q: q[0] * dx + q[1] * dy)
     tr, br, bl = ext(1, -0.15), ext(1, 1), ext(-1, 1)
     tl = (tr[0] + bl[0] - br[0], tr[1] + bl[1] - br[1])
-    _CORNERS[bid] = [QPointF(*tl), QPointF(*tr), QPointF(*br), QPointF(*bl)]
+    corners = [tl, tr, br, bl]
     # The painted rim reaches past the rhombus; these points keep the art
     # inside its box whatever way the board is turned.
-    _HULL[bid] = [QPointF(*ext(math.cos(a), math.sin(a)))
-                  for a in (i * math.pi / 32 for i in range(64))]
+    hull = [ext(math.cos(a), math.sin(a))
+            for a in (i * math.pi / 32 for i in range(64))]
+    _CORNERS[bid] = [QPointF(*p) for p in corners]
+    _HULL[bid] = [QPointF(*p) for p in hull]
+    if stamp:
+        _geom_cache()[bid] = {"stamp": stamp, "corners": corners, "hull": hull}
+        _save_geom()
     return _CORNERS[bid]
 
 
@@ -365,8 +421,9 @@ class IslandOverlay(QWidget):
         """Island picture and where it sits, for the current size."""
         if not self.boards:
             return None
-        w = min(940.0, self.width() - 160.0)
-        h = min(660.0, self.height() - 150.0)
+        # grows with the window - on a large screen the island is large
+        w = min(1400.0, self.width() - 160.0)
+        h = min(985.0, self.height() - 150.0)
         if w < 200 or h < 150:
             return None
         if self._art is None or self._art[2].size() != QRectF(0, 0, w, h).size() \
@@ -560,7 +617,7 @@ class IslandOverlay(QWidget):
             return
         px, centres, box, coasts = art
         now = self._clock.elapsed()
-        u = box.width() / 940.0
+        u = min(box.width() / 940.0, box.height() / 660.0)
         ships = self._ships()
         n = len(ships)
         on_coast = [list(range(c, n, len(coasts))) for c in range(len(coasts))]
@@ -620,7 +677,9 @@ class IslandOverlay(QWidget):
 
     def _paint_seat(self, p: QPainter, seat: Seat) -> None:
         """Portrait with a ring (golden when required), a name tag below."""
-        d = self.PORTRAIT
+        # the portraits grow and shrink with the island
+        h = self._art[2].height() if self._art else 660.0
+        d = max(60.0, min(130.0, self.PORTRAIT * h / 660.0))
         top = -d / 2 - 14
         if seat.portrait is not None:
             ring = QColor("#e9c45f") if seat.required else QColor("#f7f1e3")

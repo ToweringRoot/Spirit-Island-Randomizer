@@ -175,7 +175,7 @@ class Config:
     support_states: dict[str, int] = field(default_factory=dict)     # 2nd adv.
     scenarios: list[str | None] = field(default_factory=lambda: [None])
     expansions: list[str] = field(default_factory=list)
-    players: int = 2
+    players: int = 1
     boards: list[str] = field(default_factory=list)
     # extra board and one board apart: required (always), allowed (the dice
     # decide) or blocked (never) - like a spirit
@@ -201,7 +201,7 @@ class Config:
                            for s in content.spirits},
             adversary_states={a.id: ALLOWED for a in content.adversaries},
             support_states={a.id: BLOCKED for a in content.adversaries},
-            scenarios=[None],
+            scenarios=[],                 # nothing ticked: no scenario
             expansions=[e.id for e in content.expansions],
             boards=[b.id for b in content.boards if b.group == "balanced"],
             aspect_states={a.name: ALLOWED for a in content.aspects},
@@ -234,6 +234,7 @@ class Config:
                            if b.group == "balanced"]
         self.players = max(1, min(MAX_PLAYERS, int(self.players)))
         self._sync_order()
+        self.diff_min = max(1, int(self.diff_min))   # 1 is the easiest game
         if self.diff_max < self.diff_min:
             self.diff_max = self.diff_min
         return self

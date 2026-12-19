@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPen
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFrame,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFrame,
                                QGraphicsOpacityEffect, QHBoxLayout, QLabel,
-                               QSizePolicy, QVBoxLayout, QWidget)
+                               QSizePolicy, QSpacerItem, QVBoxLayout, QWidget)
 
 from ..model import ALLOWED, BLOCKED, REQUIRED
 from . import icons
@@ -33,6 +33,141 @@ HDR_H = LBL_H + BOX + 7       # caption + box + air, so nothing is cut off
 
 
 _pending: list[tuple[QLabel, tuple]] = []
+
+
+class _Press(QObject):
+    """45b, soft press: a box just ticked dips to about 80 % and comes back,
+    like a key - no overshoot, no ring. Done by sizing the indicator for a
+    few frames; its own style sheet is put back afterwards."""
+
+    FRAMES = (12, 11, 11, 12, 13, 14)     # indicator edge in px, ~28 ms each
+
+    def __init__(self, box: QCheckBox):
+        super().__init__(box)
+        import re
+        old = getattr(box, "_press", None)
+        if old is not None:
+            old.finish()
+        box._press = self
+        self._box = box
+        self._base = box.styleSheet()
+        m = re.search(r"margin-left:\s*(\d+)px", self._base)
+        self._ml = int(m.group(1)) if m else 0
+        self._rest = re.sub(r"QCheckBox\s*\{[^}]*margin-left:[^}]*\}", "", self._base)
+        self._i = 0
+        from PySide6.QtCore import QTimer
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._step)
+        self._timer.start(28)
+        self._step()
+
+    def _step(self) -> None:
+        if self._i >= len(self.FRAMES):
+            self.finish()
+            return
+        n = self.FRAMES[self._i]
+        self._i += 1
+        off = (14 - n) // 2
+        self._box.setStyleSheet(
+            self._rest + "QCheckBox { margin-left: %dpx; }"
+            " QCheckBox::indicator { width: %dpx; height: %dpx; margin-top: %dpx;"
+            " margin-bottom: %dpx; }" % (self._ml + off, n, n, off, 14 - n - off))
+
+    def finish(self) -> None:
+        self._timer.stop()
+        try:
+            self._box.setStyleSheet(self._base)
+            if getattr(self._box, "_press", None) is self:
+                self._box._press = None
+        except RuntimeError:                    # the box is gone already
+            pass
+        self.deleteLater()
+
+
+class BoxPaint(QObject):
+    """Hold the left mouse button and sweep over the required / allowed /
+    blocked boxes: every box the pointer passes is ticked, in any column.
+    The sweep may start on a box or anywhere beside them. No extra
+    controls - it counts as clicks. A ticked box dips briefly (45b)."""
+
+    COLOURS = {"req": "#c8952e", "alw": "#6b8f4e", "blk": "#b14a35"}
+
+    def __init__(self, win: QWidget):
+        super().__init__(win)
+        self._win = win
+        self._on = False
+        self._start: QCheckBox | None = None
+        self._last: QCheckBox | None = None
+        self._was = False
+
+    def _box(self, w) -> bool:
+        return (isinstance(w, QCheckBox) and w.objectName() in self.COLOURS
+                and w.isEnabled() and w.isVisible() and w.window() is self._win)
+
+    def _tick(self, box: QCheckBox) -> None:
+        if not box.isChecked():
+            box.click()
+            if box.isChecked():
+                _Press(box)
+
+    def eventFilter(self, obj, ev) -> bool:         # noqa: N802 (Qt)
+        t = ev.type()
+        if t == QEvent.Type.ToolTip and (
+                self._on or QApplication.mouseButtons() & Qt.MouseButton.LeftButton):
+            # no tooltips while the button is held: in a sweep every box
+            # would flash its own little tooltip window
+            return True
+        if t == QEvent.Type.MouseButtonPress:
+            from PySide6.QtWidgets import QToolTip
+            QToolTip.hideText()
+            self._on = False
+            if (ev.button() == Qt.MouseButton.LeftButton
+                    and isinstance(obj, QWidget) and obj.window() is self._win
+                    and not self._busy_widget(obj)):
+                self._on = True
+                self._start = obj if self._box(obj) else None
+                self._last = self._start
+                self._was = bool(self._start and self._start.isChecked())
+        elif t == QEvent.Type.MouseMove and self._on:
+            if not ev.buttons() & Qt.MouseButton.LeftButton:
+                self._on = False
+                self._win._sweeping = False
+                return False
+            w = QApplication.widgetAt(ev.globalPosition().toPoint())
+            if self._box(w) and w is not self._last:
+                self._win._sweeping = True
+                if self._start is not None:
+                    # the box pressed first counts too (Qt would only click
+                    # it if the button came up over it)
+                    self._tick(self._start)
+                    self._start = None
+                self._last = w
+                self._tick(w)
+        elif t == QEvent.Type.MouseButtonRelease and self._on:
+            self._on = False
+            self._win._sweeping = False
+            box = self._start
+            if box is not None and not self._was:
+                # a plain click: press once Qt has ticked the box
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(0, lambda b=box: b.isChecked() and _Press(b))
+            self._start = self._last = None
+        return False
+
+    @staticmethod
+    def _busy_widget(w) -> bool:
+        """Widgets with a drag of their own: sliders, scroll bars, lists,
+        text fields - a sweep never starts on them."""
+        from PySide6.QtWidgets import (QAbstractItemView, QAbstractSlider,
+                                       QAbstractSpinBox, QComboBox, QLineEdit)
+        while w is not None:
+            if isinstance(w, (RangeSlider, QAbstractSlider, QAbstractItemView,
+                              QAbstractSpinBox, QComboBox, QLineEdit)):
+                return True
+            if w.isWindow():
+                break
+            w = w.parentWidget()
+        return False
 
 
 def icon_label(key: str, name: str, size: int = 26, kind: str = "spirit",
@@ -368,6 +503,7 @@ class DualStateRow(QWidget):
         self.lbl = QLabel(name.replace("&", "&&") + (f"   {suffix}" if suffix else ""))
         self.lbl.setFixedWidth(ADV_NAME_W)
         self.lbl.setToolTip(name)
+        self._full = self.lbl.text()
         lay.addWidget(self.lbl)
 
         self.groups: dict[str, QButtonGroup] = {}
@@ -397,6 +533,12 @@ class DualStateRow(QWidget):
             group.idToggled.connect(
                 lambda st, on, sl=slot: self._on_toggle(sl, st, on))
         lay.addStretch(1)
+
+    def set_name_width(self, w: int) -> None:
+        """Narrower name column in a small window; a long name ends in "…"."""
+        self.lbl.setFixedWidth(w)
+        self.lbl.setText(self.lbl.fontMetrics().elidedText(
+            self._full, Qt.TextElideMode.ElideRight, w))
 
     def _on_toggle(self, slot: str, state: int, checked: bool) -> None:
         if checked and not self._quiet:
@@ -619,7 +761,9 @@ class DualStateHeader(QWidget):
         lay.setSpacing(8)
         # The same lead-in as a row: flag and name column. Spacer items get
         # no layout spacing, so the row's spacing after the name is added.
-        lay.addSpacing(ADV_ICON + lay.spacing() + ADV_NAME_W + lay.spacing())
+        self._lead = QSpacerItem(ADV_ICON + lay.spacing() + ADV_NAME_W + lay.spacing(), 0,
+                                 QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
+        lay.addSpacerItem(self._lead)
         self.boxes: dict[str, dict[int, MarkAllBox]] = {}
         for i, (slot, title) in enumerate(zip(("lead", "support"), labels)):
             if i:
@@ -672,6 +816,13 @@ class DualStateHeader(QWidget):
             bl.addLayout(marks)
             lay.addWidget(block)
         lay.addStretch(1)
+
+    def set_name_width(self, w: int) -> None:
+        """Follows the rows' name column (see DualStateRow.set_name_width)."""
+        lay = self.layout()
+        self._lead.changeSize(ADV_ICON + lay.spacing() + w + lay.spacing(), 0,
+                              QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
+        lay.invalidate()
 
     def reflect(self, slot: str, blocked: int, total: int) -> None:
         self.boxes[slot][ALLOWED].reflect(total - blocked, total)
@@ -1166,7 +1317,14 @@ def _board_edges(bid: str, img) -> list:
     a = img.convertToFormat(img.Format.Format_Alpha8)
     def solid(x, y):
         return 0 <= x < w and 0 <= y < h and a.pixelColor(int(x), int(y)).alpha() > 128
-    pts = [(x, y) for y in range(0, h, 2) for x in range(0, w, 2) if solid(x, y)]
+    # per row only the outermost solid pixels: the extremes lie on the outline
+    pts = []
+    for y in range(0, h, 2):
+        row = [x for x in range(0, w, 2) if solid(x, y)]
+        if row:
+            pts.append((row[0], y))
+            if row[-1] != row[0]:
+                pts.append((row[-1], y))
     if not pts:
         _EDGE_CACHE[key] = []
         return []
@@ -1299,7 +1457,8 @@ class BoardToggle(QWidget):
         self.setObjectName("boardt")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(self.HEIGHT)
+        self._h = self.HEIGHT
+        self.setFixedHeight(self._h)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed)
         lay = QHBoxLayout(self)
@@ -1319,7 +1478,8 @@ class BoardToggle(QWidget):
 
     def resizeEvent(self, event) -> None:           # noqa: N802 (Qt)
         """The picture gives way in a narrow window, the letter stays."""
-        super().resizeEvent(event)
+        if event is not None:
+            super().resizeEvent(event)
         room = self.width() - 19 - self.lbl.sizeHint().width()
         w = max(self.ART_MIN, min(self._max_w, room))
         if w != self._art_w:
@@ -1328,7 +1488,16 @@ class BoardToggle(QWidget):
 
     def _paint_art(self) -> None:
         self.pic.setPixmap(board_art(self.key, self._art_w, faded=not self._on,
-                                     height=self.HEIGHT - 8))
+                                     height=self._h - 8))
+
+    def set_height(self, h: int, art_w: int) -> None:
+        """Lower tiles in a small window."""
+        if h == self._h and art_w == self._max_w:
+            return
+        self._h, self._max_w = h, art_w
+        self.setFixedHeight(h)
+        self._art_w = 0
+        self.resizeEvent(None) if self.width() > 0 else self._paint_art()
 
     def set_checked(self, on: bool) -> None:
         self._on = on
