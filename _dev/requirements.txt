@@ -1,0 +1,6 @@
+# Run from source:   py -3 -m pip install -r _dev/requirements.txt
+# The app itself needs PySide6; UnityPy copies the pictures from the game;
+# PyInstaller builds the portable exe (_dev/build.py).
+PySide6>=6.10
+UnityPy>=1.25
+pyinstaller>=6.16

@@ -1,0 +1,700 @@
+{
+  "_note": "Content for the Spirit Island Randomizer. Add new spirits/adversaries/scenarios here - no code changes needed. 'verified': false means the identifier was derived from the naming scheme and not confirmed against a source; the game silently ignores unknown identifiers.",
+  "_source": "Identifiers and difficulty tables reconstructed from SteveBallantine/spirit-island-randomiser (HandelabraLaunchService.cs, ConfigurationService.cs, Data/GameSetup.cs). API spec: https://www.handelabra.com/spirit-island-launch-url-specification",
+  "schema": 5,
+  "spirits": [
+    {
+      "name": "A Spread of Rampant Green",
+      "id": "ASpreadOfRampantGreen",
+      "verified": true
+    },
+    {
+      "name": "Breath of Darkness Down Your Spine",
+      "id": "BreathOfDarknessDownYourSpine",
+      "verified": true
+    },
+    {
+      "name": "Bringer of Dreams and Nightmares",
+      "id": "BringerOfDreamsAndNightmares",
+      "verified": true
+    },
+    {
+      "name": "Covets Gleaming Shards of Earth",
+      "id": "CovetsGleamingShardsOfEarth",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "name": "Dances Up Earthquakes",
+      "id": "DancesUpEarthquakes",
+      "verified": true
+    },
+    {
+      "name": "Devouring Teeth Lurk Underfoot",
+      "id": "DevouringTeethLurkUnderfoot",
+      "verified": true
+    },
+    {
+      "name": "Downpour Drenches the World",
+      "id": "DownpourDrenchesTheWorld",
+      "verified": true
+    },
+    {
+      "name": "Ember-Eyed Behemoth",
+      "id": "EmberEyedBehemoth",
+      "verified": true
+    },
+    {
+      "name": "Eyes Watch from the Trees",
+      "id": "EyesWatchFromTheTrees",
+      "verified": true
+    },
+    {
+      "name": "Fathomless Mud of the Swamp",
+      "id": "FathomlessMudOfTheSwamp",
+      "verified": true
+    },
+    {
+      "name": "Finder of Paths Unseen",
+      "id": "FinderOfPathsUnseen",
+      "verified": true
+    },
+    {
+      "name": "Fractured Days Split the Sky",
+      "id": "FracturedDaysSplitTheSky",
+      "verified": true
+    },
+    {
+      "name": "Grinning Trickster Stirs Up Trouble",
+      "id": "GrinningTricksterStirsUpTrouble",
+      "verified": true
+    },
+    {
+      "name": "Heart of the Wildfire",
+      "id": "HeartOfTheWildfire",
+      "verified": true
+    },
+    {
+      "name": "Hearth-Vigil",
+      "id": "HearthVigil",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "name": "Keeper of the Forbidden Wilds",
+      "id": "KeeperOfTheForbiddenWilds",
+      "verified": true
+    },
+    {
+      "name": "Lightning's Swift Strike",
+      "id": "LightningsSwiftStrike",
+      "verified": true
+    },
+    {
+      "name": "Lure of the Deep Wilderness",
+      "id": "LureOfTheDeepWilderness",
+      "verified": true
+    },
+    {
+      "name": "Many Minds Move as One",
+      "id": "ManyMindsMoveAsOne",
+      "verified": true
+    },
+    {
+      "name": "Ocean's Hungry Grasp",
+      "id": "OceansHungryGrasp",
+      "verified": true
+    },
+    {
+      "name": "Relentless Gaze of the Sun",
+      "id": "RelentlessGazeOfTheSun",
+      "verified": true,
+      "hidden": true,
+      "_note": "not in the game yet - shown again by removing hidden"
+    },
+    {
+      "name": "Rising Heat of Stone and Sand",
+      "id": "RisingHeatOfStoneAndSand",
+      "verified": true
+    },
+    {
+      "name": "River Surges in Sunlight",
+      "id": "RiverSurgesInSunlight",
+      "verified": true
+    },
+    {
+      "name": "Serpent Slumbering Beneath the Island",
+      "id": "SerpentSlumberingBeneathTheIsland",
+      "verified": true
+    },
+    {
+      "name": "Shadows Flicker Like Flame",
+      "id": "ShadowsFlickerLikeFlame",
+      "verified": true
+    },
+    {
+      "name": "Sharp Fangs Behind the Leaves",
+      "id": "SharpFangsBehindTheLeaves",
+      "verified": true
+    },
+    {
+      "name": "Shifting Memory of Ages",
+      "id": "ShiftingMemoryOfAges",
+      "verified": true
+    },
+    {
+      "name": "Shroud of Silent Mist",
+      "id": "ShroudOfSilentMist",
+      "verified": true
+    },
+    {
+      "name": "Spreading Rot Renews the Earth",
+      "id": "SpreadingRotRenewsTheEarth",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "name": "Starlight Seeks Its Form",
+      "id": "StarlightSeeksItsForm",
+      "verified": true
+    },
+    {
+      "name": "Stone's Unyielding Defiance",
+      "id": "StonesUnyieldingDefiance",
+      "verified": true
+    },
+    {
+      "name": "Sun-Bright Whirlwind",
+      "id": "SunBrightWhirlwind",
+      "verified": true
+    },
+    {
+      "name": "Thunderspeaker",
+      "id": "Thunderspeaker",
+      "verified": true
+    },
+    {
+      "name": "Towering Roots of the Jungle",
+      "id": "ToweringRootsOfTheJungle",
+      "verified": true,
+      "note": "identifier confirmed in-game (2026-10-20)"
+    },
+    {
+      "name": "Vengeance as a Burning Plague",
+      "id": "VengeanceAsABurningPlague",
+      "verified": true
+    },
+    {
+      "name": "Vital Strength of the Earth",
+      "id": "VitalStrengthOfTheEarth",
+      "verified": true
+    },
+    {
+      "name": "Volcano Looming High",
+      "id": "VolcanoLoomingHigh",
+      "verified": true
+    },
+    {
+      "name": "Wandering Voice Keens Delirium",
+      "id": "WanderingVoiceKeensDelirium",
+      "verified": true
+    },
+    {
+      "name": "Wounded Waters Bleeding",
+      "id": "WoundedWatersBleeding",
+      "verified": true,
+      "hidden": true
+    }
+  ],
+  "adversaries": [
+    {
+      "name": "Brandenburg-Prussia",
+      "id": "TheKingdomOfBrandenburgPrussia",
+      "difficulty": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        9,
+        10
+      ]
+    },
+    {
+      "name": "England",
+      "id": "TheKingdomOfEngland",
+      "difficulty": [
+        1,
+        3,
+        4,
+        6,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "name": "Sweden",
+      "id": "TheKingdomOfSweden",
+      "difficulty": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "France",
+      "id": "TheKingdomOfFrance",
+      "difficulty": [
+        2,
+        3,
+        5,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "name": "Habsburg Monarchy",
+      "id": "TheHabsburgMonarchy",
+      "difficulty": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "name": "Russia",
+      "id": "TheTsardomOfRussia",
+      "difficulty": [
+        1,
+        3,
+        4,
+        6,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "name": "Scotland",
+      "id": "TheKingdomOfScotland",
+      "difficulty": [
+        1,
+        3,
+        4,
+        6,
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "name": "Habsburg Mining Expedition",
+      "id": "HabsburgMiningExpedition",
+      "difficulty": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        9,
+        10
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "No Scenario",
+      "id": null,
+      "difficulty": 0
+    },
+    {
+      "name": "Blitz",
+      "id": "Blitz",
+      "difficulty": 0
+    },
+    {
+      "name": "Guard the Isle's Heart",
+      "id": "GuardTheIslesHeart",
+      "difficulty": 0
+    },
+    {
+      "name": "A Diversity of Spirits",
+      "id": "ADiversityOfSpirits",
+      "difficulty": 0
+    },
+    {
+      "name": "Second Wave",
+      "id": "SecondWave",
+      "difficulty": 1
+    },
+    {
+      "name": "Powers Long Forgotten",
+      "id": "PowersLongForgotten",
+      "difficulty": 1
+    },
+    {
+      "name": "Elemental Invocation",
+      "id": "ElementalInvocation",
+      "difficulty": 1
+    },
+    {
+      "name": "Ward the Shores",
+      "id": "WardTheShores",
+      "difficulty": 2
+    },
+    {
+      "name": "Despicable Theft",
+      "id": "DespicableTheft",
+      "difficulty": 2
+    },
+    {
+      "name": "Varied Terrains",
+      "id": "VariedTerrains",
+      "difficulty": 2
+    },
+    {
+      "name": "Rituals of Terror",
+      "id": "RitualsOfTerror",
+      "difficulty": 3
+    },
+    {
+      "name": "Rituals of the Destroying Flame",
+      "id": "RitualsOfTheDestroyingFlame",
+      "difficulty": 3
+    },
+    {
+      "name": "The Great River",
+      "id": "TheGreatRiver",
+      "difficulty": 3
+    },
+    {
+      "name": "Dahan Insurrection",
+      "id": "DahanInsurrection",
+      "difficulty": 4
+    }
+  ],
+  "expansions": [
+    {
+      "name": "Branch & Claw",
+      "id": "BranchAndClaw"
+    },
+    {
+      "name": "Jagged Earth",
+      "id": "JaggedEarth"
+    },
+    {
+      "name": "Promo Pack 1",
+      "id": "PromoPack1"
+    },
+    {
+      "name": "Promo Pack 2 (Feather & Flame)",
+      "id": "PromoPack2"
+    },
+    {
+      "name": "Horizons",
+      "id": "Horizons"
+    },
+    {
+      "name": "Nature Incarnate",
+      "id": "NatureIncarnate"
+    }
+  ],
+  "aspects": [
+    {
+      "spirit": "LightningsSwiftStrike",
+      "name": "Wind",
+      "launch": "Wind",
+      "verified": true
+    },
+    {
+      "spirit": "LightningsSwiftStrike",
+      "name": "Pandemonium",
+      "launch": "Pandemonium",
+      "verified": true
+    },
+    {
+      "spirit": "LightningsSwiftStrike",
+      "name": "Immense",
+      "launch": "Immense",
+      "verified": true
+    },
+    {
+      "spirit": "LightningsSwiftStrike",
+      "name": "Sparking",
+      "launch": "Sparking",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "ShadowsFlickerLikeFlame",
+      "name": "Madness",
+      "launch": "Madness",
+      "verified": true
+    },
+    {
+      "spirit": "ShadowsFlickerLikeFlame",
+      "name": "Reach",
+      "launch": "Reach",
+      "verified": true
+    },
+    {
+      "spirit": "ShadowsFlickerLikeFlame",
+      "name": "Amorphous",
+      "launch": "Amorphous",
+      "verified": true
+    },
+    {
+      "spirit": "ShadowsFlickerLikeFlame",
+      "name": "Foreboding",
+      "launch": "Foreboding",
+      "verified": true
+    },
+    {
+      "spirit": "ShadowsFlickerLikeFlame",
+      "name": "Dark Fire",
+      "launch": "DarkFire",
+      "verified": true
+    },
+    {
+      "spirit": "VitalStrengthOfTheEarth",
+      "name": "Resilience",
+      "launch": "Resilience",
+      "verified": true
+    },
+    {
+      "spirit": "VitalStrengthOfTheEarth",
+      "name": "Might",
+      "launch": "Might",
+      "verified": true
+    },
+    {
+      "spirit": "VitalStrengthOfTheEarth",
+      "name": "Nourishing",
+      "launch": "Nourishing",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "RiverSurgesInSunlight",
+      "name": "Sunshine",
+      "launch": "Sunshine",
+      "verified": true
+    },
+    {
+      "spirit": "RiverSurgesInSunlight",
+      "name": "Travel",
+      "launch": "Travel",
+      "verified": true
+    },
+    {
+      "spirit": "RiverSurgesInSunlight",
+      "name": "Haven",
+      "launch": "Haven",
+      "verified": true,
+      "note": "exists in-game (2026-10-20), identifier derived"
+    },
+    {
+      "spirit": "Thunderspeaker",
+      "name": "Warrior",
+      "launch": "Warrior",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "Thunderspeaker",
+      "name": "Tactician",
+      "launch": "Tactician",
+      "verified": true
+    },
+    {
+      "spirit": "ASpreadOfRampantGreen",
+      "name": "Regrowth",
+      "launch": "Regrowth",
+      "verified": true,
+      "note": "exists in-game (2026-10-20), identifier derived"
+    },
+    {
+      "spirit": "ASpreadOfRampantGreen",
+      "name": "Tangles",
+      "launch": "Tangles",
+      "verified": true
+    },
+    {
+      "spirit": "OceansHungryGrasp",
+      "name": "Deeps",
+      "launch": "Deeps",
+      "verified": true
+    },
+    {
+      "spirit": "BringerOfDreamsAndNightmares",
+      "name": "Violence",
+      "launch": "Violence",
+      "verified": true
+    },
+    {
+      "spirit": "BringerOfDreamsAndNightmares",
+      "name": "Enticing",
+      "launch": "Enticing",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "KeeperOfTheForbiddenWilds",
+      "name": "Hostility",
+      "launch": "SpreadingHostility",
+      "verified": true
+    },
+    {
+      "spirit": "SharpFangsBehindTheLeaves",
+      "name": "Encircle",
+      "launch": "Encircle",
+      "verified": true
+    },
+    {
+      "spirit": "SharpFangsBehindTheLeaves",
+      "name": "Unconstrained",
+      "launch": "Unconstrained",
+      "verified": true
+    },
+    {
+      "spirit": "HeartOfTheWildfire",
+      "name": "Transforming",
+      "launch": "Transforming",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "SerpentSlumberingBeneathTheIsland",
+      "name": "Locus",
+      "launch": "Locus",
+      "verified": true
+    },
+    {
+      "spirit": "LureOfTheDeepWilderness",
+      "name": "Lair",
+      "launch": "Lair",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "ShiftingMemoryOfAges",
+      "name": "Mentor",
+      "launch": "Mentor",
+      "verified": true,
+      "note": "exists in-game (2026-10-20), identifier derived"
+    },
+    {
+      "spirit": "ShiftingMemoryOfAges",
+      "name": "Intensify",
+      "launch": "Intensify",
+      "verified": true,
+      "hidden": true
+    },
+    {
+      "spirit": "ShroudOfSilentMist",
+      "name": "Stranded",
+      "launch": "Stranded",
+      "verified": true
+    }
+  ],
+  "boards": [
+    {
+      "id": "A",
+      "name": "Board A",
+      "group": "balanced"
+    },
+    {
+      "id": "B",
+      "name": "Board B",
+      "group": "balanced"
+    },
+    {
+      "id": "C",
+      "name": "Board C",
+      "group": "balanced"
+    },
+    {
+      "id": "D",
+      "name": "Board D",
+      "group": "balanced"
+    },
+    {
+      "id": "E",
+      "name": "Board E",
+      "group": "balanced"
+    },
+    {
+      "id": "F",
+      "name": "Board F",
+      "group": "balanced"
+    },
+    {
+      "id": "G",
+      "name": "Board G",
+      "group": "balanced"
+    },
+    {
+      "id": "H",
+      "name": "Board H",
+      "group": "balanced"
+    },
+    {
+      "id": "East",
+      "name": "East",
+      "group": "thematic"
+    },
+    {
+      "id": "West",
+      "name": "West",
+      "group": "thematic"
+    },
+    {
+      "id": "NorthEast",
+      "name": "NorthEast",
+      "group": "thematic"
+    },
+    {
+      "id": "NorthWest",
+      "name": "NorthWest",
+      "group": "thematic"
+    },
+    {
+      "id": "SouthEast",
+      "name": "SouthEast",
+      "group": "thematic"
+    },
+    {
+      "id": "SouthWest",
+      "name": "SouthWest",
+      "group": "thematic"
+    }
+  ],
+  "board_groups": [
+    {
+      "key": "balanced",
+      "name": "Balanced",
+      "difficulty": 0,
+      "note": "A-D are the oldest boards, E-H came with later expansions."
+    },
+    {
+      "key": "thematic",
+      "name": "Thematic",
+      "difficulty": 1,
+      "note": "Thematic map, +1 difficulty (with tokens)."
+    }
+  ],
+  "_aspect_note": "31 aspects across 15 spirits. 'verified': false only means the identifier was derived rather than sourced - the aspect itself exists. An unknown identifier is silently ignored by the game, which is why these aspects are allowed by default.",
+  "_icon_note": "Round icons are loaded from data/icons/<Id>.png (spirit id or adversary id). If a file is missing, the app draws a coloured placeholder icon. To fetch images: _dev/fetch_icons.py",
+  "_hidden_note": "\"hidden\": true hides an entry without deleting it. To bring it back, remove the field or set it to false."
+}

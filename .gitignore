@@ -1,0 +1,23 @@
+# personal data: settings, profiles, roll history, copied game art
+userdata/
+
+# the game's art - it belongs to the game; the app copies it from the
+# user's own installation (app/extract.py)
+data/icons/
+data/boards/
+data/ships/
+
+# build output
+build/
+dist/
+_dev/*.spec
+_dev/build-report.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# local notes
+Claude outputs/
