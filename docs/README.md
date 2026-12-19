@@ -17,7 +17,8 @@ Without a built executable you need Python 3 with PySide6:
     py -3 -m pip install -r _dev/requirements.txt      # Windows
     python3 -m pip install -r _dev/requirements.txt    # macOS / Linux
 
-A standalone executable is built with `_dev\build.bat`.
+A standalone executable is built with `_dev\build.bat` (or `py -3 _dev/build.py`);
+the ready-made one is on the GitHub releases page.
 
 ## How it works
 
@@ -160,53 +161,32 @@ Where a file is missing it draws the icon itself: a circle with a gradient and a
 the colour derived stably from the identifier. Adversaries get warmer tones
 and a second, inner ring.
 
-**Boards** come from `data/boards/<Id>.png` (A–H, East, West, NorthEast, …),
-pulled out of the game by `_dev\extract_unity.bat` like the portraits. Without
-them the app draws a small island symbol instead.
+**The game's pictures** – spirit and aspect portraits, scenario banners, the
+boards and the ship – are copied from your own installation of the game on the
+first start (a few seconds, once). The app finds the game through Steam, reads
+only, and puts the copies in `userdata/art/`. If the game is not found the app
+draws its own icons; the gear (⚙) › *fetch pictures* copies them later.
 
-**Your own images win.** If `data/icons/<Id>.png` exists (also .jpg or .webp)
-it is used, cropped to a circle. The Id is in `data/content.json`.
-
-You can drop in a complete spirit panel without cropping it first: the app
-notices the landscape format and takes the square from the upper left area
-where the illustration sits – not the middle with the rules text. Square
-images are taken centred, shifted slightly upwards.
-
-On first display the app writes a 256 px square per image into
-`userdata/iconcache` and loads only that afterwards. Large originals slow the
-start down the very first time only. The folder can be deleted at any time, it
-rebuilds itself.
-
-`_dev\extract_unity.bat` takes the pictures out of the installed game. Spirit
-Island Digital is a Unity game, and among its sprites there is one 512x512
-round portrait per spirit and per aspect – the picture the game itself shows
-in the spirit picker. The sprite names are the launch identifiers
+Spirit Island Digital is a Unity game, and among its sprites there is one
+512x512 round portrait per spirit and per aspect – the picture the game itself
+shows in the spirit picker. The sprite names are the launch identifiers
 (`LightningsSwiftStrike`, `LightningsSwiftStrike_Wind`), so the files land
-under the right name on their own. The script takes the folder as an
-argument, else the one from the settings (⚙), else searches the Steam
-libraries; reads only, and needs
-UnityPy (it installs it if missing).
+under the right name on their own (`app/extract.py`).
 
 Two spirits and seven aspects have no picture in the game – the same entries
 whose identifiers were never confirmed. That is a good sign they are not in
 the digital version yet.
 
-The eight adversary icons are the flag from the adversary card, cropped square
-out of screenshots.
+**Your own images win over drawn icons.** `data/icons/<Id>.png` (also .jpg or
+.webp) is used when `userdata/art/icons/` has no picture; the Id is in
+`data/content.json`. You can drop in a complete spirit panel without cropping
+it first: the app notices the landscape format and takes the square from the
+upper left area where the illustration sits. Square images are taken centred,
+shifted slightly upwards.
 
-`_dev\fetch_icons.bat` is the older route: it fetches images from the open Tabletop
-Simulator mod ([spirit-island/spirit-island-mod](https://github.com/spirit-island/spirit-island-mod)):
-it lists the official name per object along with an image address, and the
-images sit on Steam's content CDN. One run downloads the mod archive once and
-after that only the missing images.
-
-The spirit panels are stored there as a grid inside shared atlas images. The
-script loads each atlas once, cuts out the right cell and saves it at 900 px
-at most. Files over 3 MB in the icon folder are left over from an earlier run
-and get replaced.
-
-The Spirit Island wiki is no longer queried – its bot protection answers
-scripts with `403 Forbidden`, even with browser headers.
+On first display the app writes a 256 px square per image into
+`userdata/iconcache` and loads only that afterwards. The folder can be deleted
+at any time, it rebuilds itself.
 
 **Element dots, optional:** add a field `"elements": ["fire", "air"]` to a
 spirit and the app draws those colours as small dots along the bottom edge of
@@ -220,8 +200,9 @@ I have no sourced reference for it.
     Start.command          the starter on macOS and Linux
     app/                   program code
     data/content.json      spirits, adversaries, scenarios, boards, aspects
-    data/icons/            optional images, <Id>.png
+    data/icons/            optional own images, <Id>.png
     userdata/              your profiles and settings (portable)
+    userdata/art/          the pictures copied from your game
     userdata/shortcuts/    saved link files
     docs/                  this file and the changelog
     _dev/                  build tools and tests
