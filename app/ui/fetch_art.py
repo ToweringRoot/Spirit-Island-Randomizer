@@ -180,6 +180,7 @@ def _art_key(root: Path) -> str:
         pass
     data = root / gamedir.DATA
     h.update(str(root).encode())
+    h.update(f"extract:{extract.EXTRACT_VERSION}".encode())
     for f in extract.sources(data):
         try:
             h.update(f"{f.name}:{f.stat().st_size}".encode())

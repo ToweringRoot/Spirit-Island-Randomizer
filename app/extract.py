@@ -7,6 +7,8 @@ belongs to the game - and copies what it shows from the game the user owns:
 
 - one 512x512 round portrait per spirit and aspect (the spirit picker's),
   plus the small scenario banners,
+- each adversary's flag (the 512x324 one from the adversary card), cut to a
+  square around its emblem,
 - the island boards, trimmed to the island,
 - the ship from the main menu ("Ship3D").
 
@@ -24,6 +26,13 @@ from typing import Callable
 
 SIZE = 512                      # the round spirit and aspect portraits
 SCENARIO_SIZE = (128, 118)      # the small scenario banners
+FLAG_SIZE = (512, 324)          # the adversary card's flag
+# Where the emblem sits, as a shift of the square from the flag's middle:
+# the Swedish cross lies left of it, the mining hammer right.
+FLAG_SHIFT = {"TheKingdomOfSweden": -32, "HabsburgMiningExpedition": 28}
+# Raised when the extraction learns something new (1.1.1: the flags), so
+# pictures copied by an older version are copied again.
+EXTRACT_VERSION = 2
 BOARD_W = 400                   # board pictures are scaled to this width
 # Texture names in the *board2d bundles -> board id in the app. The thematic
 # boards come in two paintings; the flat "-Balanced" one reads better small.
@@ -45,14 +54,16 @@ def available() -> bool:
     return True
 
 
-def wanted_names(content_file: Path) -> tuple[set[str], set[str]]:
-    """What content.json knows: portraits (spirits and aspects), scenarios."""
+def wanted_names(content_file: Path) -> tuple[set[str], set[str], set[str]]:
+    """What content.json knows: portraits (spirits and aspects), scenarios,
+    adversaries."""
     raw = json.loads(content_file.read_text(encoding="utf-8"))
     portraits = {s["id"] for s in raw["spirits"]}
     for a in raw.get("aspects", []):
         portraits.add(f'{a["spirit"]}_{a.get("launch", a["name"])}')
     scenarios = {s["id"] for s in raw.get("scenarios", []) if s.get("id")}
-    return portraits, scenarios
+    adversaries = {a["id"] for a in raw.get("adversaries", [])}
+    return portraits, scenarios, adversaries
 
 
 def sources(data: Path) -> list[Path]:
@@ -69,8 +80,8 @@ def extract_portraits(data: Path, out: Path, content_file: Path,
                       progress: Progress | None = None) -> int:
     import UnityPy                                          # noqa: N813
     out.mkdir(parents=True, exist_ok=True)
-    portraits, scenarios = wanted_names(content_file)
-    wanted = portraits | scenarios
+    portraits, scenarios, flags = wanted_names(content_file)
+    wanted = portraits | scenarios | flags
     seen: set[str] = set()
     files = sources(data)
     for k, src in enumerate(files, 1):
@@ -94,6 +105,12 @@ def extract_portraits(data: Path, out: Path, content_file: Path,
                     continue
                 if name in scenarios and size != SCENARIO_SIZE:
                     continue
+                if name in flags:
+                    if size != FLAG_SIZE:
+                        continue                    # the small UI flags
+                    _save_flag(d.image, name, out / f"{name}.png")
+                    seen.add(name)
+                    continue
                 d.image.save(out / f"{name}.png")
                 seen.add(name)
             except Exception as exc:                        # noqa: BLE001
@@ -104,6 +121,14 @@ def extract_portraits(data: Path, out: Path, content_file: Path,
                     errors.append(f"{src.name}: {exc!r}")
                 continue
     return len(seen)
+
+
+def _save_flag(img, name: str, path: Path) -> None:
+    """A square as high as the flag, around its emblem."""
+    w, h = img.size
+    x = (w - h) // 2 + FLAG_SHIFT.get(name, 0)
+    x = max(0, min(w - h, x))
+    img.crop((x, 0, x + h, h)).save(path)
 
 
 def extract_boards(data: Path, out: Path) -> int:

@@ -3,6 +3,13 @@
 *From 3.0.1 on this file is in English throughout – the older entries have
 been translated as well.*
 
+## 1.1.1 - 2026-12-19
+
+- The adversaries' flags now come from the game too (the flag of the
+  adversary card, cut square around its emblem). Until now they were only in
+  the development copy, so a downloaded app showed drawn monograms.
+- Pictures copied by an older version are copied again on the next start.
+
 ## 1.1.0 - 2026-12-19
 
 - The window adapts to its size, live while it is resized (mockup 47):
