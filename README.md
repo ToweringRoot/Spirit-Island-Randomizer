@@ -1,51 +1,83 @@
 # Spirit Island Randomizer
 
-Rolls a random setup for **Spirit Island** on Steam (the digital edition by
-Handelabra) and starts the game with it in one click: spirits and aspects,
-boards, adversaries with their levels, scenario, extra board and the
-one-board-apart archipelago, all within the difficulty range you choose.
+Rolls a random setup for **Spirit Island** on Steam and starts the game with it
+in one click: spirits, aspects, boards, adversaries, scenario – within your
+difficulty range.
 
-## Download
+![The app after a roll](docs/images/overview.png)
 
-Get `SpiritIslandRandomizer-<version>-windows.zip` from the
-[Releases](../../releases) page, unzip it anywhere (a USB stick works too) and
-run `SpiritIslandRandomizer.exe`. Nothing gets installed.
+## Start
 
-- **Windows** and **Spirit Island on Steam** are needed. The game is started
-  through Steam's `steam://` link.
-- **First start:** the app looks for your Spirit Island installation and
-  copies the spirit portraits, the board pictures and the ship from it
-  (a few seconds, only once). The game is only read, never changed. If the
-  game is not found, the app uses its own drawn icons; choose the folder later
-  under the gear › *fetch pictures*.
-- Settings, profiles and the last rolls stay in the `userdata` folder next to
-  the exe. Delete it to start afresh.
+1. Download the zip from [Releases](https://github.com/ToweringRoot/Spirit-Island-Randomizer/releases), unzip, run `SpiritIslandRandomizer.exe`.
+2. Windows warning *"Windows protected your PC"*: **More info › Run anyway**.
+3. First start: the app copies the pictures from your installed game (once, a few seconds).
+
+Needs Windows and Spirit Island on Steam.
+
+## The window
+
+| | |
+|---|---|
+| **1** Configuration | save and load your choices |
+| **2** Difficulty | only setups inside this range |
+| **3** Players | number of spirits, extra board, board apart |
+| **4** Events | event cards on/off |
+| **5** Expansions | what you own |
+| **6** Spirit pool | which spirits and aspects may be drawn |
+| **7** Map | which boards may be used |
+| **8** Adversaries | first and second adversary |
+| **9** Scenarios | which scenarios may come up (+ difficulty) |
+| **10** Result | the rolled setup |
+| **11** Launch / Roll | start the game, or roll again |
+| **12** Island | show the island as the game builds it |
+
+## Spirits
+
+![The spirit pool](docs/images/pool.png)
+
+**required** – always · **allowed** – maybe · **blocked** – never.
+An aspect counts as its own version of the spirit.
+
+## Extra board and board apart
+
+![Players and boards](docs/images/header.png)
+
+Both need Jagged Earth.
+
+## Roll and launch
+
+![The rolled spirits](docs/images/band_left.png)
+
+![Adversary, difficulty and the buttons](docs/images/band_right.png)
+
+Close the game before launching – a running game ignores the new setup.
+
+## Island
+
+![The unfolded island](docs/images/island.png)
+
+## Example
+
+3 players · *Finder of Paths Unseen* required · difficulty 4–12 ·
+**Roll a setup** · **Launch in Steam**. That is the setup in the pictures above.
+
+## Settings
+
+![Settings](docs/images/settings.png)
+
+Your settings are in the `userdata` folder next to the exe; delete it to start afresh.
 
 ## From source
 
 ```
 py -3 -m pip install -r _dev/requirements.txt
-Start.bat                        (or: py -3 app/main.py)
+py -3 app/main.py
 ```
 
-`_dev/test_engine.py` runs the tests; `_dev/build.py` builds the portable app
-and the release zip into `dist/`.
+Tests: `_dev/test_engine.py` · Build: `_dev/build.py` · Release: push a tag like `v1.0.0`.
 
-## Releasing
+---
 
-Push a version tag; GitHub Actions builds the zip on Windows and attaches it
-to a new release:
-
-```
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The version lives in `app/version.py`, the changes in `docs/CHANGELOG.md`.
-
-## Note
-
-A fan project, not affiliated with Greater Than Games or Handelabra Games.
-Spirit Island is a trademark of Greater Than Games, LLC. This repository holds
-no art from the game: the pictures are copied from your own installation on
-your own computer.
+Fan project, not affiliated with Greater Than Games or Handelabra Games.
+Spirit Island is a trademark of Greater Than Games, LLC. No game art in this
+repository; the app copies it from your own installation.
