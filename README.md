@@ -1,8 +1,12 @@
 # Spirit Island Randomizer
 
-Rolls a random setup for **Spirit Island** on Steam and starts the game with it
-in one click: spirits, aspects, boards, adversaries, scenario – within your
-difficulty range.
+**Tired of playing the same setup?**
+Want *your* spirit every game, but never *that* one? Itching to see what
+England does to a random trio of spirits?
+
+Set your rules, hit **Roll**, and the Randomizer throws together a new
+Spirit Island game – spirits, aspects, boards, adversaries, scenario – and
+starts it on Steam with one click.
 
 ![The app after a roll](docs/images/overview.png)
 
