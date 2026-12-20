@@ -4,6 +4,7 @@ Run:  python _dev/test_engine.py
 """
 from __future__ import annotations
 
+import json
 import random
 import sys
 import urllib.parse
@@ -12,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import launcher                                      # noqa: E402
+from app import launcher, paths                               # noqa: E402
 from app.model import (ALLOWED, BLOCKED, REQUIRED, Config,    # noqa: E402
                        Content, RollError, available_spirits,
                        candidates,
@@ -447,6 +448,58 @@ def _extra() -> None:
     check("old checkbox migrates", Config.from_dict({"extra_board": True}, content).extra_state == REQUIRED)
     base = total_difficulty(5, 0, 0, False)
     check("a board apart adds 1 to the difficulty", total_difficulty(5, 0, 0, False, True) == base + 1)
+
+    print("Expansions")
+    raw_c = json.loads(Path(paths.content_file()).read_text(encoding="utf-8"))
+    tags = {s["id"]: s.get("expansion") for s in raw_c["spirits"] if not s.get("hidden")}
+    check("8 base spirits", sum(1 for v in tags.values() if not v) == 8)
+    check("Horizons: 5 spirits", sum(1 for v in tags.values() if v == "Horizons") == 5)
+    check("Jagged Earth: 10 spirits", sum(1 for v in tags.values() if v == "JaggedEarth") == 10)
+    ex = Config.default(content)
+    ex.expansions = [e for e in ex.expansions if e != "Horizons"]
+    ex.players = 4
+    eff = ex.effective(content)
+    hz = [k for k, v in tags.items() if v == "Horizons"]
+    check("without Horizons its spirits are out of the draw",
+          all(eff.spirit_states[k] == BLOCKED for k in hz))
+    check("... but their own states stay", all(ex.spirit_states[k] == ALLOWED for k in hz))
+    check("without Horizons boards G and H are out, F stays (Jagged Earth)",
+          "G" not in eff.boards and "H" not in eff.boards and "F" in eff.boards)
+    rolled = [roll(eff, content, random.Random(i)) for i in range(60)]
+    check("no roll without Horizons has a Horizons spirit or board",
+          not any(set(r.spirits) & set(hz) or {"G", "H"} & set(r.boards) for r in rolled))
+    bare = Config.default(content)
+    bare.expansions = []
+    bare.extra_state = REQUIRED
+    beff = bare.effective(content)
+    check("base game only: 8 spirits drawable",
+          len(available_spirits(beff, content)) == 8, str(len(available_spirits(beff, content))))
+    check("base game only: no aspects", not any(v != BLOCKED for v in beff.aspect_states.values()))
+    check("base game only: three adversaries",
+          sorted(k for k, v in beff.adversary_states.items() if v != BLOCKED)
+          == sorted(["TheKingdomOfBrandenburgPrussia", "TheKingdomOfEngland",
+                     "TheKingdomOfSweden"]))
+    check("base game only: boards A-D", sorted(beff.boards) == list("ABCD"))
+    check("base game only: no extra board, no events",
+          beff.extra_state == BLOCKED and not beff.events)
+    bare.support_states = {k: ALLOWED for k in bare.support_states}
+    bare.players = 6
+    beff = bare.effective(content)
+    check("base game only: no second adversary, at most 4 spirits",
+          not beff.support_pool() and beff.players == 4)
+    asp = Config.default(content)
+    asp.expansions = ["NatureIncarnate"]
+    aeff = asp.effective(content)
+    check("an aspect needs its spirit's expansion too (Hostility needs Branch & Claw)",
+          aeff.aspect_states["Hostility"] == BLOCKED and aeff.aspect_states["Regrowth"] == ALLOWED)
+    rq = Config.default(content)
+    rq.players = 2
+    rq.set_spirit("SunBrightWhirlwind", REQUIRED)
+    rq.set_spirit("Thunderspeaker", REQUIRED)
+    rq.set_spirit("VitalStrengthOfTheEarth", REQUIRED)
+    rq.expansions = [e for e in rq.expansions if e != "Horizons"]
+    check("a required spirit of an expansion that is off takes no seat",
+          [s for s, _ in rq.effective(content).seat_order(content)] == ["Thunderspeaker", "VitalStrengthOfTheEarth"])
 
     print("Game folder")
     import tempfile

@@ -1,7 +1,7 @@
 """Version info of the app. Bump this on every change."""
 
 APP_NAME = "Spirit Island Randomizer"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 VERSION_DATE = "2026-12-19"
 
 # 1.0.0 is the first public release. Before it, the development builds ran

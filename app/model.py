@@ -91,6 +91,44 @@ class Content:
                         for a in raw.get("aspects", [])
                         if not a.get("hidden")
                         and a["spirit"] in {s.id for s in self.spirits}]
+        # Which expansion an entry comes with: (kind, key) -> any of these.
+        # Nothing listed: the base game.
+        self.needs: dict[tuple[str, str], tuple[str, ...]] = {}
+        for kind, items, key in (("spirit", raw["spirits"], "id"),
+                                 ("aspect", raw.get("aspects", []), "name"),
+                                 ("adversary", raw["adversaries"], "id"),
+                                 ("scenario", raw["scenarios"], "id"),
+                                 ("board", raw["boards"], "id")):
+            for it in items:
+                exp = it.get("expansion")
+                if exp and it.get(key) is not None:
+                    self.needs[(kind, it[key])] = (exp,) if isinstance(exp, str) \
+                        else tuple(exp)
+
+    # Expansions
+    def has(self, kind: str, key: str | None, expansions) -> bool:
+        """Whether an entry can be played with these expansions. An aspect
+        also needs its spirit."""
+        need = self.needs.get((kind, key)) if key is not None else None
+        if need and not any(e in expansions for e in need):
+            return False
+        if kind == "aspect":
+            sid = self.spirit_of_aspect(key)
+            return sid is None or self.has("spirit", sid, expansions)
+        return True
+
+    def needs_text(self, kind: str, key: str | None) -> str:
+        """"Horizons" / "Jagged Earth or Horizons" - for a tooltip."""
+        names = {e.id: e.name for e in self.expansions}
+        need = list(self.needs.get((kind, key), ()))
+        if kind == "aspect":
+            sid = self.spirit_of_aspect(key)
+            for e in self.needs.get(("spirit", sid), ()):
+                if e not in need:
+                    need.append(e)
+            if len(need) > 1:
+                return " and ".join(names.get(e, e) for e in need)
+        return " or ".join(names.get(e, e) for e in need)
 
     # Lookups
     def spirit(self, sid: str) -> Spirit | None:
@@ -168,6 +206,20 @@ class Content:
 MAX_PLAYERS = 6        # the game seats up to six spirits
 
 
+BASE_PLAYERS = 4       # without Jagged Earth
+
+
+def jagged_earth_ok(expansions) -> bool:
+    """Extra board, a board apart, two adversaries and 5-6 spirits come
+    with Jagged Earth."""
+    return "JaggedEarth" in expansions
+
+
+def events_ok(expansions) -> bool:
+    """Event cards come with Branch & Claw and with Jagged Earth."""
+    return "BranchAndClaw" in expansions or "JaggedEarth" in expansions
+
+
 @dataclass
 class Config:
     spirit_states: dict[str, int] = field(default_factory=dict)   # id -> 0/1/2
@@ -238,6 +290,39 @@ class Config:
         if self.diff_max < self.diff_min:
             self.diff_max = self.diff_min
         return self
+
+    def effective(self, content: Content) -> "Config":
+        """The configuration as the dice see it: whatever needs an
+        expansion that is switched off is out of the draw - without touching
+        the states themselves, so it all comes back with the expansion."""
+        exp = set(self.expansions)
+        cfg = Config(**{k: (dict(v) if isinstance(v, dict) else
+                            list(v) if isinstance(v, list) else v)
+                        for k, v in asdict(self).items()})
+        for sid in cfg.spirit_states:
+            if not content.has("spirit", sid, exp):
+                cfg.spirit_states[sid] = BLOCKED
+        for name in cfg.aspect_states:
+            if not content.has("aspect", name, exp):
+                cfg.aspect_states[name] = BLOCKED
+        for states in (cfg.adversary_states, cfg.support_states):
+            for aid in states:
+                if not content.has("adversary", aid, exp):
+                    states[aid] = BLOCKED
+        cfg.scenarios = [s for s in cfg.scenarios if content.has("scenario", s, exp)]
+        cfg.boards = [b for b in cfg.boards if content.has("board", b, exp)]
+        if not jagged_earth_ok(exp):
+            # Jagged Earth brings the extra board, archipelagos (a board
+            # apart), a second adversary and 5-6 spirits.
+            cfg.extra_state = BLOCKED
+            cfg.apart_state = BLOCKED
+            cfg.support_states = {k: BLOCKED for k in cfg.support_states}
+            cfg.players = min(cfg.players, BASE_PLAYERS)
+        if not events_ok(exp):
+            cfg.events = False
+        cfg.supporting = bool(cfg.support_pool())
+        cfg._sync_order()
+        return cfg
 
     @property
     def extra_board(self) -> bool:
@@ -352,13 +437,23 @@ class Config:
         allowed until it fits. Returns the released entries (spirit ids, or
         "aspect:<name>")."""
         cut: list[str] = []
-        while len(self.seat_order(content)) > self.players and self.required_order:
-            key = self.required_order[-1]
+        # Only marks in play count and go: one of an expansion that is off
+        # takes no seat and stays as it is.
+        def in_play() -> list[str]:
+            return (self.effective(content).required_order
+                    if content is not None else list(self.required_order))
+        while content is not None and \
+                len(self.effective(content).seat_order(content)) > self.players \
+                or content is None and len(self.seat_order()) > self.players:
+            keys = in_play()
+            if not keys:
+                break
+            key = keys[-1]
             if key.startswith(self.ASPECT):
                 self.aspect_states[key[len(self.ASPECT):]] = ALLOWED
             else:
                 self.spirit_states[key] = ALLOWED
-            self.required_order.pop()
+            self.required_order = [k for k in self.required_order if k != key]
             cut.append(key)
             self._sync_order()
         return cut

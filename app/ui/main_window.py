@@ -28,13 +28,14 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QFrame,
     QBoxLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
     QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
-    QStyle, QToolButton, QVBoxLayout, QWidget,
+    QGraphicsOpacityEffect, QStyle, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .. import launcher, paths, storage
-from ..model import (ALLOWED, BLOCKED, MAX_PLAYERS, REQUIRED, Config, Content,
+from ..model import (ALLOWED, BASE_PLAYERS, BLOCKED, MAX_PLAYERS, REQUIRED, Config, Content,
                      RollError, SIDE_NAMES,
-                     Setup, board_neighbours, available_spirits, candidates, roll)
+                     Setup, board_neighbours, available_spirits, candidates,
+                     events_ok, jagged_earth_ok, roll)
 from ..version import APP_NAME, VERSION
 from . import icons, seal
 from .config_menu import ConfigPicker
@@ -1490,8 +1491,65 @@ class MainWindow(QMainWindow):
                 self.content.elements_for(sid))
 
     def _required_seats(self) -> list[tuple[str, str | None]]:
-        """Spirits with a fixed seat, in marking order (see Config.seat_order)."""
-        return self.cfg.seat_order(self.content)
+        """Spirits with a fixed seat, in marking order (see Config.seat_order);
+        what an expansion that is off brings along has no seat."""
+        return self._eff().seat_order(self.content)
+
+    def _eff(self) -> Config:
+        """The configuration as the dice see it (expansions applied)."""
+        return self.cfg.effective(self.content)
+
+    def _show_availability(self) -> None:
+        """Entries of an expansion that is off fade out and cannot be
+        changed; their states stay as they are for when it comes back."""
+        exp = set(self.cfg.expansions)
+        sig = tuple(sorted(exp))
+        if sig == getattr(self, "_avail_sig", None):
+            return
+        self._avail_sig = sig
+        has = self.content.has
+
+        def mark(w: QWidget, ok: bool, need: str) -> None:
+            w.setEnabled(ok)
+            if ok:
+                w.setGraphicsEffect(None)
+                if w.property("needtip"):
+                    w.setToolTip("")
+                    w.setProperty("needtip", False)
+            else:
+                fade = QGraphicsOpacityEffect(w)
+                fade.setOpacity(0.35)
+                w.setGraphicsEffect(fade)
+                w.setToolTip(f"needs {need}")
+                w.setProperty("needtip", True)
+
+        for sid, row in self.spirit_rows.items():
+            mark(row, has("spirit", sid, exp), self.content.needs_text("spirit", sid))
+        for name, row in self.aspect_rows.items():
+            mark(row, has("aspect", name, exp), self.content.needs_text("aspect", name))
+        for aid, row in self.adv_rows.items():
+            mark(row, has("adversary", aid, exp),
+                 self.content.needs_text("adversary", aid))
+        for key, chip in self.scen_rows.items():
+            sid = None if key == NO_SCENARIO else key
+            mark(chip, has("scenario", sid, exp), self.content.needs_text("scenario", sid))
+        for bid, tile in self.board_rows.items():
+            mark(tile, has("board", bid, exp), self.content.needs_text("board", bid))
+        je = jagged_earth_ok(exp)
+        for lbl, _boxes in self._tri_parts:
+            mark(lbl.parentWidget(), je, "Jagged Earth")
+        # a second adversary and 5-6 spirits come with Jagged Earth, too
+        for row in self.adv_rows.values():
+            stripe = next(iter(row.boxes["support"].values())).parentWidget()
+            if row.isEnabled() or je:
+                mark(stripe, je, "Jagged Earth")
+        hdr_stripe = next(iter(self.adv_hdr.boxes["support"].values())).parentWidget()
+        mark(hdr_stripe, je, "Jagged Earth")
+        for n in range(BASE_PLAYERS + 1, MAX_PLAYERS + 1):
+            mark(self.grp_players.button(n), je, "Jagged Earth")
+        if not je and self._players > BASE_PLAYERS:
+            QTimer.singleShot(0, lambda: self.grp_players.button(BASE_PLAYERS).click())
+        mark(self.chk_events, events_ok(exp), "Branch & Claw or Jagged Earth")
 
     def _compose(self) -> tuple[list[tuple], str | None, bool]:
         """The seats as the band shows them, the extra board, and whether an
@@ -1523,7 +1581,7 @@ class MainWindow(QMainWindow):
         while len(items) < self.cfg.players:
             items.append(("empty", None, None, None))
         extra = s.boards[n] if s and len(s.boards) > n else None
-        open_extra = self.cfg.extra_board and not extra
+        open_extra = self._eff().extra_board and not extra
         return items, extra, open_extra
 
     def _card_count(self) -> int:
@@ -1827,7 +1885,7 @@ class MainWindow(QMainWindow):
         cfg.boards = [b.id for b in self.content.boards
                       if self.board_rows[b.id].is_checked()]
         cfg.players = self._players
-        if len(cfg.seat_order(self.content)) > cfg.players:
+        if len(cfg.effective(self.content).seat_order(self.content)) > cfg.players:
             # spirits and required aspects alike: the ones marked last go
             cut = cfg.trim_required(self.content)
             self._show_states()
@@ -1889,8 +1947,9 @@ class MainWindow(QMainWindow):
         self.exp_all.reflect(len(cfg.expansions), len(self.content.expansions))
 
     def update_hint(self) -> None:
-        cfg = self.cfg
+        self._show_availability()
         self._reflect_mark_all()
+        cfg = self._eff()           # counted as the dice see it
         n = len(candidates(cfg, self.content))
         req = len(cfg.seat_order(self.content))
         # An aspect is a spirit version of its own: it counts even when the
@@ -1959,14 +2018,15 @@ class MainWindow(QMainWindow):
         """A newly required spirit or aspect needs a seat: with every seat
         taken, one entry goes back to allowed - the one marked last on a
         click, the oldest one during a sweep."""
-        seats = [sid for sid, _ in self.cfg.seat_order(self.content)]
+        eff = self._eff()           # a mark out of play takes no seat
+        seats = [sid for sid, _ in eff.seat_order(self.content)]
         if spirit in seats or len(seats) < self.cfg.players \
-                or not self.cfg.required_order:
+                or not eff.required_order:
             return
         # A click swaps out the entry marked last; a sweep down the column
         # pushes out the oldest, so the golden boxes follow the hand.
-        last = self.cfg.required_order[0 if getattr(self, "_sweeping", False)
-                                       else -1]
+        last = eff.required_order[0 if getattr(self, "_sweeping", False)
+                                  else -1]
         if last.startswith(Config.ASPECT):
             self.cfg.set_aspect(last[len(Config.ASPECT):], ALLOWED)
         else:
@@ -2317,7 +2377,7 @@ class MainWindow(QMainWindow):
         self.read_widgets()
         self.statusBar().clearMessage()
         try:
-            self.setup = roll(self.cfg, self.content)
+            self.setup = roll(self._eff(), self.content)
         except RollError as exc:
             self.setup = None
             self._roll_failed = True

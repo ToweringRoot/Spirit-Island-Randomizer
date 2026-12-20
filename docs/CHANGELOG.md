@@ -3,6 +3,25 @@
 *From 3.0.1 on this file is in English throughout – the older entries have
 been translated as well.*
 
+## 1.2.0 - 2026-12-20
+
+- Expansions really switch content off now. Until now they were only passed
+  on to the game, so a spirit of an expansion that is off could still be
+  rolled. Every spirit, aspect, adversary, scenario and board in
+  content.json names its expansion ("expansion"); with that expansion off
+  it fades out, cannot be changed and never comes up. Its state is kept
+  for when the expansion comes back. Checked against the digital DLCs:
+  Branch & Claw, Jagged Earth, Promo Pack 1 (Flame), Promo Pack 2
+  (Feather), Horizons, Nature Incarnate.
+- Board F comes with Jagged Earth and with Horizons (G, H only Horizons,
+  E and the thematic SE/SW only Jagged Earth). An aspect also needs its
+  spirit's expansion (Hostility: Nature Incarnate and Branch & Claw).
+- Without Jagged Earth: no extra board, no board apart, no second
+  adversary, at most 4 spirits. Without Branch & Claw and Jagged Earth:
+  no events.
+- Counts, required seats and the roll all go by what is in play; a
+  required spirit of an expansion that is off takes no seat.
+
 ## 1.1.1 - 2026-12-19
 
 - The adversaries' flags now come from the game too (the flag of the

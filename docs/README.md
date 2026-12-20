@@ -97,6 +97,14 @@ extra board costs 2, 3 or 4 depending on the base value.
 thematic map; each group also has its own mark-all box. A–D are the oldest
 boards, E–H came with later expansions. Thematic boards add +1 difficulty.
 
+**Expansions** stand for what you own. Everything an expansion that is off
+brings along - spirits, aspects, adversaries, scenarios, boards - fades out,
+cannot be changed and never comes up in a roll; its marks are kept for when
+the expansion is switched on again. Board F comes with Jagged Earth and with
+Horizons. An aspect also needs its spirit's expansion. Jagged Earth brings
+the extra board, a board apart, a second adversary and 5-6 spirits; events
+need Branch & Claw or Jagged Earth.
+
 **Mark all / unmark all** – above or beside every block of marks sits a small
 box. Ticking it sets everything below at once, unticking does the opposite,
 and the box shows filled, empty or half filled depending on what is below it.

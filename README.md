@@ -28,7 +28,7 @@ Needs Windows and Spirit Island on Steam.
 | **2** Difficulty | only setups inside this range |
 | **3** Players | number of spirits, extra board, board apart |
 | **4** Events | event cards on/off |
-| **5** Expansions | what you own |
+| **5** Expansions | what you own – the rest fades out and never comes up |
 | **6** Spirit pool | which spirits and aspects may be drawn |
 | **7** Map | which boards may be used |
 | **8** Adversaries | first and second adversary |
